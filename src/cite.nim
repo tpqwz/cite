@@ -12,7 +12,7 @@ import std/tables
 import check
 import rules
 
-const citeVersion = "0.1.0-alpha.1"
+const citeVersion = "0.1.0-alpha.2"
 
 proc hasBuildPart(path: string): bool =
   for part in path.replace('\\', '/').split('/'):
@@ -325,6 +325,249 @@ typedef enum Color {
   RED = 1,
   BLUE = 2
 } Color;
+enum { RED_D, BLUE_D, GREEN_D = 1 };
+enum { NEG_A = -1, NEG_B, NEG_C = 0 };
+enum { SAME_A = 2, SAME_B = 2 };
+struct KeptTag { int n; };
+struct KeptTag keptObj;
+extern int openEnded[];
+extern int sizedExt[4];
+extern int fnExt(int a[]);
+int ***deep;
+int **two;
+int *const *const *deepC;
+void takesDeep(int ***p) {
+  (void)p;
+}
+void arrSize(int sizedA[4], int openA[], int *ptr) {
+  int localA[4];
+  (void)sizeof(sizedA);
+  (void)sizeof openA;
+  (void)sizeof(ptr);
+  (void)sizeof(localA);
+  (void)sizeof(sizedA[0]);
+}
+int sameDef(void) { return 0; }
+int sameDef(void) { return 1; }
+void wakeBare(void) {
+  cnd_wait(0, 0);
+}
+void wakeLoop(int flag) {
+  while (flag) {
+    cnd_wait(0, 0);
+    cnd_timedwait(0, 0, 0);
+  }
+}
+void nullPlain(void) {
+  int *p;
+  p = 0;
+  *p = 1;
+}
+void nullKept(void) {
+  int *p;
+  p = 0;
+  p = p;
+  *p = 1;
+}
+void nullIf(void) {
+  int *p;
+  p = 0;
+  if (p) {
+    *p = 1;
+  }
+}
+void seqSelf(int a, int b) {
+  (void)a;
+  (void)b;
+  int i = 0;
+  i = i++;
+}
+void seqCall(void) {
+  int i;
+  seqSelf(i++, i);
+}
+void seqOk(void) {
+  int i;
+  seqSelf(i, i);
+  i = i + 1;
+}
+void seqFor(void) {
+  int i;
+  int n;
+  n = 1;
+  for (i = 0; i < n; i++) {
+    i = i + 1;
+  }
+}
+void readPlain(void) {
+  int i;
+  int n;
+  n = i;
+}
+void readKept(void) {
+  int i;
+  i = 1;
+  int n;
+  n = i;
+}
+void readIf(void) {
+  int i;
+  if (i) {
+    i = 1;
+  }
+}
+void readAddr(void) {
+  int i;
+  int *q;
+  q = &i;
+}
+void freePlain(void) {
+  int *p;
+  p = 0;
+  free(p);
+  *p = 1;
+}
+void freeKept(void) {
+  int *p;
+  p = 0;
+  free(p);
+  p = 0;
+}
+void initSide(void) {
+  int i;
+  i = 0;
+  int bad[] = { i++, 0 };
+  int kept[] = { 1, 2 };
+}
+int *escapes(void) {
+  int x;
+  return &x;
+}
+int *keeps(void) {
+  static int x;
+  return &x;
+}
+int *leakArg(int x) {
+  return &x;
+}
+int *fieldOk(struct Box *obj) {
+  return &obj->n;
+}
+void freeAddr(void) {
+  int x;
+  free(&x);
+}
+void freeHelper(void) {
+  int buf;
+  buf_free(&buf);
+}
+int bareReturn(void) {
+  return;
+}
+char atNull(void) {
+  return '\0';
+}
+int engine_exhaust_gas_temperature_raw(void) { return 0; }
+int engine_exhaust_gas_temperature_scaled(void) { return 1; }
+static int engine_exhaust_gas_temperature_local(void) { return 2; }
+int Aa(void) { return 0; }
+int aa(void) { return 1; }
+void closePlain(void) {
+  FILE *fp;
+  FILE *q;
+  int n;
+  fp = 0;
+  n = fclose(fp);
+  q = fp;
+}
+void closeKept(void) {
+  FILE *fp;
+  int n;
+  fp = 0;
+  n = fclose(fp);
+  fp = 0;
+}
+void envStale(void) {
+  const char *p;
+  const char *q;
+  p = getenv("A");
+  getenv("B");
+  q = p;
+}
+void envKept(void) {
+  const char *p;
+  p = getenv("A");
+  p = getenv("B");
+}
+void envMutable(void) {
+  char * const raw;
+  raw = getenv("A");
+}
+void takesTwo(int a, int b) {
+  (void)a;
+  (void)b;
+}
+void takesNone(void) {
+}
+void takesVar(int a, ...) {
+  (void)a;
+}
+void callArity(void) {
+  takesTwo(1);
+  takesTwo(1, 2);
+  takesNone();
+  takesNone(1);
+  takesVar(1, 2);
+}
+struct Bits {
+  unsigned ok : 1;
+  signed int also : 1;
+  _Bool flag : 1;
+  int bad : 2;
+  char worse : 3;
+};
+struct Bits bitsUse;
+struct Pair {
+  int n;
+};
+struct Pair barePair = 0;
+struct Pair *pairPtr = 0;
+struct Pair dupInit = { .n = 1, .n = 2 };
+struct Pair okInit = { .n = 1 };
+int dupArr[2] = { [0] = 1, [0] = 2 };
+int okArr[2] = { [0] = 1, [1] = 2 };
+int bracedArr[2] = { 0 };
+int bareArr[3] = 0;
+int scalarInit = 1;
+struct WordList {
+  const char **items;
+};
+static implicitInt(void) {
+  return 0;
+}
+void stripConst(const char *cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void stripField(struct WordList *args, int i) {
+  char *p;
+  p = (char *)args->items[i];
+}
+void keepConst(const char *cmd) {
+  const char *p;
+  int n;
+  p = (const char *)cmd;
+  n = (int)sizeof(char *);
+}
+void filePeek(FILE *fp) {
+  int n;
+  n = fp->flags;
+  n = *fp;
+}
+void fileKeep(FILE *fp) {
+  int n;
+  n = fclose(fp);
+}
 int div0 = 1 / 0;
 int mod0 = 1 % 0u;
 int div1 = 1 / 1;
@@ -512,20 +755,21 @@ int y;
 int kept;
 """
   const expect = [
-    ("2.1", 13), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2),
+    ("2.1", 13), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("6.1", 2), ("6.2", 1),
     ("7.1", 1), ("7.2", 1), ("7.3", 1), ("7.4", 2),
-    ("8.2", 3), ("8.10", 1), ("8.14", 1), ("12.2", 2), ("12.3", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3),
+    ("8.1", 1), ("8.2", 3), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("11.8", 2), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3),
     ("15.1", 6), ("15.2", 3), ("15.3", 2), ("15.4", 1),
     ("15.5", 3), ("15.6", 3), ("15.7", 2), ("16.2", 1), ("16.3", 6), ("16.4", 1), ("16.5", 1),
-    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.6", 1), ("17.8", 17), ("18.7", 1), ("19.2", 1),
+    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 1), ("19.2", 1),
     ("20.1", 1), ("20.2", 1), ("20.3", 1), ("20.4", 1), ("20.5", 2), ("20.7", 2),
     ("20.10", 4), ("20.11", 1),
     ("20.12", 1), ("20.13", 1),
-    ("20.14", 1), ("21.1", 2), ("21.3", 1), ("21.4", 1), ("21.5", 1), ("21.6", 14),
-    ("21.7", 1), ("21.8", 2), ("21.9", 1), ("21.10", 1),
-    ("21.11", 1), ("21.12", 1),
-    ("DCL16-C", 1), ("DCL37-C", 2), ("DCL41-C", 1), ("ENV33-C", 1),
-    ("ERR33-C", 2), ("ERR34-C", 1), ("FIO30-C", 2), ("FIO34-C", 2), ("FLP30-C", 1), ("INT33-C", 2), ("INT34-C", 2),
+    ("20.14", 1), ("21.1", 2), ("21.3", 4), ("21.4", 1), ("21.5", 1), ("21.6", 17),
+    ("21.7", 1), ("21.8", 7), ("21.9", 1), ("21.10", 1),
+    ("21.11", 1), ("21.12", 1), ("21.19", 1), ("21.20", 1), ("22.2", 1), ("22.5", 2), ("22.6", 1),
+    ("CON36-C", 1), ("DCL16-C", 1), ("DCL37-C", 2), ("DCL41-C", 1), ("ENV33-C", 1), ("ENV34-C", 1),
+    ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 1), ("EXP34-C", 1), ("EXP37-C", 2), ("FIO30-C", 2), ("FIO34-C", 2), ("FIO46-C", 1), ("FLP30-C", 1), ("INT33-C", 2), ("INT34-C", 2),
+    ("MEM30-C", 1), ("MEM34-C", 1),
     ("MSC17-C", 2), ("MSC24-C", 4),
     ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1),
   ]
@@ -535,13 +779,21 @@ int kept;
     tally.inc(item.rule)
   for item in recursive(ran.funcs):
     tally.inc(item.rule)
+  for item in unusedTags(ran.tags):
+    tally.inc(item.rule)
+  for item in dupDefs(ran.funcs):
+    tally.inc(item.rule)
+  for item in samePrefix(ran.funcs):
+    tally.inc(item.rule)
   for item in check("open.h", openHdr).findings:
     tally.inc(item.rule)
   for item in check("late.h", lateHdr).findings:
     tally.inc(item.rule)
   for quiet in [("guard.h", guardHdr), ("once.h", onceHdr)]:
     let clean = check(quiet[0], quiet[1])
-    if clean.findings.len != 0 or recursive(clean.funcs).len != 0:
+    if clean.findings.len != 0 or recursive(clean.funcs).len != 0 or
+        unusedTags(clean.tags).len != 0 or dupDefs(clean.funcs).len != 0 or
+        samePrefix(clean.funcs).len != 0:
       var shown = quiet[0]
       if clean.findings.len != 0:
         shown = shown & " " & clean.findings[0].rule
@@ -568,6 +820,31 @@ int kept;
       called = true
   if not called:
     quit("self-test missed recursion", 1)
+  let shared = unusedTags(
+    check("a.c", "struct Shared { int n; };").tags &
+    check("b.c", "struct Shared s;").tags)
+  if shared.len != 0:
+    quit("self-test cited a tag that another file names", 1)
+  if unusedTags(check("posix.c", "struct dirent *ent;\n").tags).len != 0:
+    quit("self-test cited a tag that is only a type", 1)
+  let fwd = unusedTags(check("fwd.c", "struct Lonely;\n").tags)
+  if fwd.len != 1 or fwd[0].rule != "2.4":
+    quit("self-test missed an unused forward tag", 1)
+  let usedFwd = unusedTags(
+    check("later.h", "struct Later;\n").tags &
+    check("later.c", "void f(struct Later *p);\n").tags)
+  if usedFwd.len != 0:
+    quit("self-test cited a forward tag that another file uses", 1)
+  let internal = dupDefs(
+    check("a.c", "static int hidden(void) { return 0; }\n").funcs &
+    check("b.c", "static int hidden(void) { return 1; }\n").funcs)
+  if internal.len != 0:
+    quit("self-test cited a static function defined in two files", 1)
+  let oneDef = dupDefs(
+    check("a.c", "int onlyOnce(void) { return 0; }\n").funcs &
+    check("b.c", "int other(void) { return 1; }\n").funcs)
+  if oneDef.len != 0:
+    quit("self-test cited a function that is defined once", 1)
   matrixAgrees()
   echo "self-test ok"
 
@@ -599,6 +876,7 @@ proc main() =
     roots.add(".")
   var findings: seq[Finding] = @[]
   var funcs: seq[FuncBody] = @[]
+  var tags: seq[TagRef] = @[]
   var count = 0
   for root in roots:
     for path in filesOf(root):
@@ -606,7 +884,11 @@ proc main() =
       let ran = check(path, readFile(path))
       findings.add(ran.findings)
       funcs.add(ran.funcs)
+      tags.add(ran.tags)
   findings.add(recursive(funcs))
+  findings.add(unusedTags(tags))
+  findings.add(dupDefs(funcs))
+  findings.add(samePrefix(funcs))
   var required: seq[Finding] = @[]
   var advice: seq[Finding] = @[]
   for item in findings:
