@@ -140,10 +140,13 @@ const
   ## clean run cannot be read as a proof.
   undecidedRows = [
     ("2.1", "code unreachable only because of a value, a preprocessor branch, or a jump that is itself unreachable, is not seen"),
+    ("7.2", "a constant whose unsigned type depends on the width of long is not seen"),
     ("7.4", "a later assignment and a typedef for char are not seen"),
     ("13.5", "a call on the right of && or || is not seen"),
     ("14.1", "a loop counter whose floating type is not written in the for-init is not seen"),
+    ("12.2", "a shift count in 0..63, a count that is not an integer literal, or a shift written in a macro, is not seen"),
     ("14.3", "a controlling expression that is invariant only because of its values is not seen"),
+    ("16.7", "a switch expression whose boolean type is not the top-level operator is not seen"),
     ("ARR30-C", "pointer and index bounds"),
     ("ARR32-C", "variable-length array size"),
     ("ARR38-C", "library function argument bounds"),
@@ -169,13 +172,14 @@ const
     ("EXP37-C", "argument count and type"),
     ("FIO30-C", "a literal format may be built from user data, and a call through a pointer is not seen"),
     ("FIO39-C", "flush between input and output"),
+    ("FIO34-C", "a character read stored through an unseen type is not seen"),
     ("FIO40-C", "reset a string after fgets fails"),
     ("FLP30-C", "a loop counter whose floating type is not written in the for-init is not seen"),
     ("FLP32-C", "floating exceptions"),
     ("INT30-C", "unsigned wrap"),
     ("INT32-C", "signed overflow"),
     ("INT33-C", "a divisor that is not a literal zero"),
-    ("INT34-C", "shift width"),
+    ("INT34-C", "a shift count in 0..63, a count that is not an integer literal, or a shift written in a macro, is not seen"),
     ("INT35-C", "integer precision"),
     ("INT36-C", "pointer converted to integer"),
     ("MEM30-C", "use after free"),
@@ -196,22 +200,22 @@ const
   ## What --matrix prints as checked. Every rule-table id belongs here.
   ## --self-test fails when one is missing or has no counted case.
   checkedIds* = [
-    "2.1", "2.6", "2.7", "4.10", "7.1", "7.3", "7.4", "8.2", "8.14",
-    "12.3",
+    "2.1", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "7.1", "7.2", "7.3", "7.4", "8.2", "8.10", "8.14",
+    "12.2", "12.3",
     "13.4", "13.5", "13.6",
     "14.1", "14.3",
     "15.1", "15.2", "15.3", "15.4", "15.5", "15.6", "15.7",
-    "16.2", "16.3", "16.4", "16.5", "16.6", "17.1", "17.2", "17.8",
+    "16.2", "16.3", "16.4", "16.5", "16.6", "16.7", "17.1", "17.2", "17.6", "17.8",
     "18.7", "19.2",
     "20.1", "20.2", "20.3", "20.4", "20.5", "20.7", "20.10", "20.11", "20.12", "20.13", "20.14",
     "21.1", "21.3", "21.4", "21.5", "21.6", "21.7", "21.8", "21.9", "21.10",
     "21.11", "21.12",
     "DCL16-C", "DCL37-C", "DCL41-C", "ENV33-C", "ERR33-C", "ERR34-C",
-    "FIO30-C", "FLP30-C", "INT33-C",
+    "FIO30-C", "FIO34-C", "FLP30-C", "INT33-C", "INT34-C",
     "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C",
   ]
   ## Checked for a slice, still not decided for the rest of the guideline.
-  partialIds* = ["2.1", "7.4", "13.5", "14.1", "14.3", "ERR33-C", "FIO30-C", "FLP30-C", "INT33-C", "PRE31-C"]
+  partialIds* = ["2.1", "7.2", "7.4", "12.2", "13.5", "14.1", "14.3", "16.7", "ERR33-C", "FIO30-C", "FIO34-C", "FLP30-C", "INT33-C", "INT34-C", "PRE31-C"]
   keywordList = [
     "auto", "break", "case", "char", "const", "continue", "default", "do",
     "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",

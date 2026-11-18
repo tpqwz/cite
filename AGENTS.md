@@ -19,9 +19,9 @@ Two outcomes exist for every guideline we claim to know:
 - **Checked.** The parse can see a violation. The row has a case in `--self-test`.
 - **Not decided.** The guideline needs values, linkage, or a whole program. It appears under `cite --matrix`. Leaving it off the matrix is how a clean run becomes a lie.
 
-Adding a row is the procedure under "How to add a row". `checkedIds` in `src/rules.nim` is the list `--matrix` prints. A partial check stays on both lists. `partialIds` names those rows. 2.1, 7.4, 13.5, 14.1, 14.3, ERR33-C, FIO30-C, FLP30-C, INT33-C, and PRE31-C stay in both.
+Adding a row is the procedure under "How to add a row". `checkedIds` in `src/rules.nim` is the list `--matrix` prints. A partial check stays on both lists. `partialIds` names those rows. 2.1, 7.2, 7.4, 12.2, 13.5, 14.1, 14.3, 16.7, ERR33-C, FIO30-C, FIO34-C, FLP30-C, INT33-C, INT34-C, and PRE31-C stay in both.
 
-Advisory MISRA rows (2.6, 2.7, 12.3, 13.4, 15.1, 15.4, 15.5, 17.8, 19.2, 20.5, 20.10) are checked and counted. They print only with `--advisory`. Required rows and CERT citations print by default. The process exits 1 when any default finding exists.
+Advisory MISRA rows (2.6, 2.7, 4.2, 12.3, 13.4, 15.1, 15.4, 15.5, 17.8, 19.2, 20.5, 20.10) are checked and counted. They print only with `--advisory`. Required rows and CERT citations print by default. The process exits 1 when any default finding exists.
 
 ## What is checked
 
@@ -31,11 +31,16 @@ MISRA C:2012 numbers the parse can see:
 
 - 2.1 a statement after a jump in the same block, before a label. `return`, `goto`, `break`, `continue`, `exit`, `abort`, `_Exit`, `_exit`, and `quick_exit` are jumps, and so is an `if` / `else` whose every path is one. A goto label is an entry. A `#if` branch clears the trail, because the walk cannot choose a side. Code that is dead only because of a value stays not decided.
 - 2.6 an unused label. 2.7 a simple parameter whose name never occurs in the body. A nested declarator, a bare typedef, and a K&R name are not judged.
+- 3.1 a `/*` or `//` inside a comment. The comment's own opener is quiet, and so is a marker inside a string. 3.2 a `//` comment whose line ends in a backslash that joins the next line.
+- 4.1 a hex escape that ends its literal, or an octal escape of more than three digits. `\n`, `\0`, and a hex escape ended by a non-hex character are quiet.
+- 4.2 a trigraph, the three characters `??` and one of `= ( / ) ' < ! > -`. The scan is the raw file, so a trigraph in a string or a comment still counts.
 - 4.10 and CERT PRE06-C a header with no include guard and no `#pragma once`. The guard has to be the first token and it has to cover the file. An empty header is quiet.
 - 7.1 an octal constant. A lone `0`, a hex constant, and a float are quiet.
+- 7.2 an unsuffixed octal or hex constant whose type is unsigned on both LP64 and LLP64. A `u` suffix, a decimal constant, and a value from `UINT_MAX` exclusive to `LLONG_MAX` are quiet. A long suffix in the 32-bit unsigned range stays not decided, because that range is unsigned only when `long` is 32 bits.
 - 7.3 lowercase `L` suffix. The same tokens cite CERT DCL16-C.
 - 7.4 a declaration `char *name = "..."`. `const char *`, `char const *`, and `char name[]` are quiet. `char * const` is cited, because the pointed-to char is mutable. A later assignment and a typedef for char stay not decided.
-- 8.2 an empty parameter list. A bare name is K&R only when declarations sit before the brace. `(void)`, a keyword type, and a typedef name plus a parameter are quiet. 8.14 the word `restrict`.
+- 8.2 an empty parameter list. A bare name is K&R only when declarations sit before the brace. `(void)`, a keyword type, and a typedef name plus a parameter are quiet. 8.10 the word `inline` with no `static` on that declaration. `static` inside the parameter list does not count. 8.14 the word `restrict`.
+- 12.2 a shift whose count is a negative literal or a literal of 64 or more. The same shift cites CERT INT34-C. A count in 0..63, and a shift written in a macro, stay not decided.
 - 12.3 the comma operator. An argument comma, an initializer comma, and `for (int i = 0, j = 0;;)` are quiet. `for (i = 0, j = 0;;)` and `(1, 2)` are the operator. A typedef name before the declarator counts as a for-init declaration.
 - 13.4 an assignment whose result is used. `a = b`, a declaration initializer, an enumerator, a for-init, and a for-increment are quiet. `==`, `!=`, `<=`, and `>=` are quiet. 13.5 the right operand of `&&` or `||` increments or assigns. A call on that side stays not decided. 13.6 a parenthesized `sizeof` operand that increments, assigns, or calls.
 - 14.1 a `for` whose init writes `float` or `double` on the counter. A pointer to one of those is quiet. A typedef, and a counter declared outside the `for`, stay not decided. The same `for` cites CERT FLP30-C. 14.3 the controlling expression of `if`, `while`, `switch`, or `for` is a numeric literal. `for (;;)` has no expression and is quiet. An expression that folds to a constant stays not decided.
@@ -43,8 +48,10 @@ MISRA C:2012 numbers the parse can see:
 - 15.6 the body of `if`, `else`, `for`, `while`, or `do` is not a brace block. `else if` is accepted. The inner `if` is checked on its own. A `while` that closes a `do` is not treated as a loop body.
 - 15.7 an `if` / `else if` chain with no final `else`. A plain `if`, and an `if` with only an `else`, are quiet.
 - 16.2 a `case` or `default` whose closest compound is not the switch body. A label of a nested `switch` stays with that switch. 16.3 a switch clause that has statements and does not end in `break`. A brace block is followed to its last statement. `return`, `goto`, `continue`, and `exit` still count, including when every path of an `if` / `else` is one of those. 16.4 a switch with no `default`. 16.5 a `default` that is neither first nor last. 16.6 a switch with fewer than two labels. CERT MSC17-C is the fall-through only: the last label, a jump, an `if` whose every path jumps, and a comment that says fall are quiet.
+- 16.7 a `switch` whose loosest operator is `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, or `!`. An identifier stays not decided. A comparison under `+`, `?`, or bitwise `&` stays not decided.
 - 17.1 `<stdarg.h>` and `va_list` / `va_start` / `va_arg` / `va_end` / `va_copy`.
 - 17.2 a function on a cycle of direct calls. Function pointers are not followed. Two functions are the same only when their names match exactly.
+- 17.6 the word `static` between `[` and `]`.
 - 17.8 a simple parameter that is assigned or incremented. `==`, `*p =`, `p->x =`, and `p[i] =` are quiet.
 - 18.7 the last member of a struct is an incomplete array, written `name[]`. `name[4]` is quiet.
 - 19.2 the word `union`.
@@ -59,8 +66,10 @@ CERT C, same standard of evidence:
 - ERR33-C the return value of an allocation or a file call is thrown away. Assignment and `return` count as using the value. A value that is stored and never tested is not decided. `printf` and `scanf` are not in this row.
 - ERR34-C `atof`, `atoi`, `atol`, `atoll`.
 - FIO30-C a `printf` or `scanf` family call whose format argument is not a string literal. Adjacent literals, a wide prefix (`L`, `u`, `U`, `u8`), and parentheses count as one literal. A literal built from user data, and a call through a pointer, stay not decided.
+- FIO34-C `getc`, `getchar`, or `fgetc` stored into a `char` this function declares, including `signed char`, `unsigned char`, a one-index array, and a dereference of `char *`. A typedef, a declaration in another file, a call through a pointer, and a store into the pointer itself stay not decided.
 - FLP30-C the same `for` as 14.1.
 - INT33-C a `/` or `%` whose divisor is an integer literal zero. Any other divisor stays not decided.
+- INT34-C the same shift as 12.2.
 - MSC24-C the obsolescent calls listed in `certCallRows` in `src/rules.nim`, including `fopen`.
 - MSC30-C `rand`.
 - MSC37-C a non-void function with no `return`. `void` and `void *` are told apart. A function that always exits through another call is still cited. `_Noreturn` is not seen.
@@ -71,7 +80,7 @@ On the offside native sources the live citations have been `fclose` with an igno
 
 ## What is not decided
 
-Overflow, shift width, null dereference, uninitialized read, use after free, allocation size, string bounds, argument types, unsequenced side effects, errno, and signal safety need a value analysis. They are listed by `cite --matrix`. That list is the public face of the gap.
+Overflow, a shift count that may fit the operand, null dereference, uninitialized read, use after free, allocation size, string bounds, argument types, unsequenced side effects, errno, and signal safety need a value analysis. They are listed by `cite --matrix`. That list is the public face of the gap.
 
 Closing it means integer, pointer, and floating-point domains, an entry point, and stubs for the C library and the operating system. That is the shape of Astrée. VAST and MLIR carry a Clang AST into an IR. They do not contain these guidelines. A new front end is not the next row.
 
@@ -104,7 +113,7 @@ From the offside checkout, `make -C c cite` builds this tree and runs it on `c/s
 
 1. Put the detection in `rules.nim` or `check.nim`.
 2. Add the id to `checkedIds`. Give it a count in the sample inside `selfTest`. The test fails when that count is wrong, when the id is missing, when a rule-table id is off `checkedIds`, or when a checked id is still in `undecidedRows`.
-3. Leave the id in `undecidedRows` only when the check is partial, and add it to `partialIds`. A full check comes off `undecidedRows`. 2.1, 7.4, 13.5, 14.1, 14.3, ERR33-C, FIO30-C, FLP30-C, INT33-C, and PRE31-C stay in both.
+3. Leave the id in `undecidedRows` only when the check is partial, and add it to `partialIds`. A full check comes off `undecidedRows`. 2.1, 7.2, 7.4, 12.2, 13.5, 14.1, 14.3, 16.7, ERR33-C, FIO30-C, FIO34-C, FLP30-C, INT33-C, INT34-C, and PRE31-C stay in both.
 4. Run `make test`, then `build/cite ../c/src`, and read the new citations before calling the row done.
 
 A row that fires on the offside sources is a result to report. A row that stays quiet there is done only when the self-test shows it can fire.

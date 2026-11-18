@@ -1941,6 +1941,508 @@ proc citeMacroSemi(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
       let name = defineName(tok.text)
       findings.add(path, tok.line, "PRE11-C", "macro '" & name & "' ends with a semicolon", true)
 
+type Lit = object
+  base: int
+  value: uint64
+  uSuffix: bool
+  lSuffix: bool
+  ok: bool
+
+proc literalBits(text: string): Lit =
+  ## An integer token, or ok false when it is a float or not a constant.
+  if text.len == 0 or '.' in text or 'e' in text or 'E' in text or
+      'p' in text or 'P' in text or 'f' in text or 'F' in text:
+    return
+  var i = 0
+  var base = 10
+  if text.len > 2 and text[0] == '0' and text[1] in {'x', 'X'}:
+    base = 16
+    i = 2
+  elif text.len > 1 and text[0] == '0':
+    base = 8
+    i = 1
+  elif text[0] in {'1' .. '9'}:
+    base = 10
+  else:
+    return
+  var n: uint64 = 0
+  var saw = false
+  while i < text.len:
+    let c = text[i]
+    var d = -1
+    if c in {'0' .. '9'}:
+      d = ord(c) - ord('0')
+    elif c in {'a' .. 'f'}:
+      d = ord(c) - ord('a') + 10
+    elif c in {'A' .. 'F'}:
+      d = ord(c) - ord('A') + 10
+    elif c in {'u', 'U', 'l', 'L'}:
+      break
+    else:
+      return
+    if d < 0 or d >= base:
+      return
+    if n > (high(uint64) - uint64(d)) div uint64(base):
+      return
+    n = n * uint64(base) + uint64(d)
+    saw = true
+    inc i
+  if not saw:
+    return
+  var u = false
+  var ell = false
+  while i < text.len:
+    if text[i] in {'u', 'U'}:
+      u = true
+    elif text[i] in {'l', 'L'}:
+      ell = true
+    else:
+      return
+    inc i
+  Lit(base: base, value: n, uSuffix: u, lSuffix: ell, ok: true)
+
+proc citeUnsigned(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 7.2. An unsuffixed octal or hex constant whose type is
+  ## unsigned on both LP64 and LLP64. A `u` is already quiet. A decimal
+  ## constant, and a long suffix in the 32-bit unsigned range, stay not
+  ## decided because the width of long is not one width.
+  const intMax = 2147483647'u64
+  const uintMax = 4294967295'u64
+  const llMax = 9223372036854775807'u64
+  for tok in tokens:
+    if tok.kind != tkNum:
+      continue
+    let lit = literalBits(tok.text)
+    if not lit.ok or lit.uSuffix or lit.base == 10:
+      continue
+    let small = lit.value > intMax and lit.value <= uintMax
+    let huge = lit.value > llMax
+    let hit = if lit.lSuffix: huge else: small or huge
+    if hit:
+      findings.add(path, tok.line, "7.2", "constant '" & tok.text & "' has no u suffix", true)
+
+proc citeTrigraphs(findings: var seq[Finding], path, src: string) =
+  ## MISRA C:2012 4.2. A trigraph is replaced before strings and comments exist.
+  const arms = {'=', '(', '/', ')', '\'', '<', '!', '>', '-'}
+  var line = 1
+  var i = 0
+  while i < src.len:
+    if src[i] == '\n':
+      inc line
+      inc i
+    elif i + 2 < src.len and src[i] == '?' and src[i + 1] == '?' and src[i + 2] in arms:
+      findings.add(path, line, "4.2", "trigraph '??" & src[i + 2] & "'", false)
+      i += 3
+    else:
+      inc i
+
+proc citeStaticBound(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 17.6. static sits between the brackets of an array declarator.
+  var i = 0
+  while i + 1 < tokens.len:
+    if tokens[i].text == "[" and tokens[i + 1].text == "static":
+      findings.add(path, tokens[i].line, "17.6", "static between []", true)
+    inc i
+
+proc citeShifts(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 12.2 and CERT INT34-C. A literal count below 0 or at least 64
+  ## does not fit in any standard integer. Any other count needs the left
+  ## operand's width. A shift written in a macro is one directive, not seen.
+  var i = 0
+  while i < tokens.len:
+    let text = tokens[i].text
+    if (text == "<" or text == ">") and i + 1 < tokens.len and tokens[i + 1].text == text:
+      var k = i + 2
+      if k < tokens.len and tokens[k].text == "=":
+        inc k
+      var neg = false
+      while k < tokens.len and (tokens[k].text == "+" or tokens[k].text == "-"):
+        if tokens[k].text == "-":
+          neg = not neg
+        inc k
+      if k < tokens.len and tokens[k].kind == tkNum:
+        let lit = literalBits(tokens[k].text)
+        if lit.ok and ((neg and lit.value > 0) or lit.value >= 64):
+          findings.add(path, tokens[i].line, "12.2", "shift count is out of range", true)
+          findings.add(path, tokens[i].line, "INT34-C", "shift count is out of range", true)
+    inc i
+
+const
+  chObj = 1
+  chPtr = 2
+  chOther = 3
+
+type IoScope = ref object
+  aggregate: bool
+  names: Table[string, int]
+
+proc held(scopes: seq[IoScope], name: string): int =
+  var i = scopes.len - 1
+  while i >= 0:
+    if name in scopes[i].names:
+      return scopes[i].names[name]
+    dec i
+  0
+
+proc noteChars(scopes: var seq[IoScope], tokens: seq[Tok], at, hi: int) =
+  ## Record names declared from this `char`. A function and a cast are skipped.
+  if scopes.len == 0 or scopes[^1].aggregate:
+    return
+  var k = at + 1
+  while k < hi:
+    var stars = 0
+    while k < hi and tokens[k].text in ["*", "const", "volatile", "restrict"]:
+      if tokens[k].text == "*":
+        inc stars
+      inc k
+    if k >= hi or tokens[k].text == "(" or tokens[k].text == ")" or tokens[k].kind != tkIdent:
+      return
+    let name = tokens[k].text
+    inc k
+    var isArray = k < hi and tokens[k].text == "["
+    if k < hi and tokens[k].text == "(":
+      scopes[^1].names[name] = chOther
+    elif stars == 0:
+      scopes[^1].names[name] = chObj
+    elif stars == 1 and not isArray:
+      scopes[^1].names[name] = chPtr
+    else:
+      scopes[^1].names[name] = chOther
+    var depth = 0
+    while k < hi:
+      if tokens[k].text == "(" or tokens[k].text == "[":
+        inc depth
+      elif tokens[k].text == ")" or tokens[k].text == "]":
+        if depth > 0: dec depth
+      elif depth == 0 and (tokens[k].text == "," or tokens[k].text == ";"):
+        break
+      inc k
+    if k >= hi or tokens[k].text == ";":
+      return
+    inc k
+
+proc citeStore(findings: var seq[Finding], path: string, tokens: seq[Tok],
+               scopes: seq[IoScope], callAt, lo: int) =
+  if callAt + 1 >= tokens.len or tokens[callAt + 1].text != "(":
+    return
+  var k = callAt - 1
+  if k >= lo and tokens[k].text == ")":
+    var depth = 1
+    dec k
+    while k >= lo and depth > 0:
+      if tokens[k].text == ")":
+        inc depth
+      elif tokens[k].text == "(":
+        dec depth
+      dec k
+  if k < lo or tokens[k].text != "=":
+    return
+  if (k > lo and tokens[k - 1].text == "=") or
+      (k + 1 < tokens.len and tokens[k + 1].text == "="):
+    return
+  var lhs = k - 1
+  var deref = false
+  if lhs >= lo and tokens[lhs].text == "]":
+    var depth = 1
+    dec lhs
+    while lhs >= lo and depth > 0:
+      if tokens[lhs].text == "]":
+        inc depth
+      elif tokens[lhs].text == "[":
+        dec depth
+      if depth > 0:
+        dec lhs
+    dec lhs
+  elif lhs > lo and tokens[lhs].kind == tkIdent and tokens[lhs - 1].text == "*":
+    deref = true
+  if lhs < lo or tokens[lhs].kind != tkIdent:
+    return
+  let kind = held(scopes, tokens[lhs].text)
+  let intoChar = (kind == chObj and not deref) or (kind == chPtr and deref) or
+    (kind == chPtr and lhs > lo and tokens[lhs + 1].text == "[") or
+    (kind == chObj and lhs + 1 < tokens.len and tokens[lhs + 1].text == "[")
+  if intoChar:
+    findings.add(path, tokens[callAt].line, "FIO34-C", "character read stored in a char", true)
+
+proc citeCharIo(findings: var seq[Finding], path: string, tokens: seq[Tok], lo, hi: int) =
+  ## CERT FIO34-C. getc, getchar, or fgetc stored into a char this function declares.
+  ## A typedef, a declaration in another file, and a call through a pointer stay not decided.
+  var scopes = @[IoScope(aggregate: false, names: initTable[string, int]())]
+  var pending = false
+  var paren = 0
+  var k = lo
+  while k < hi:
+    if tokens[k].kind == tkPp:
+      inc k
+      continue
+    let text = tokens[k].text
+    if text == "(":
+      inc paren
+    elif text == ")" and paren > 0:
+      dec paren
+    elif paren == 0 and text == "{":
+      scopes.add(IoScope(aggregate: pending, names: initTable[string, int]()))
+      pending = false
+    elif paren == 0 and text == "}":
+      if scopes.len > 1:
+        scopes.setLen(scopes.len - 1)
+      pending = false
+    elif paren == 0 and text == ";":
+      pending = false
+    elif paren == 0 and text in ["struct", "union", "enum"]:
+      pending = true
+    elif text == "char":
+      noteChars(scopes, tokens, k, hi)
+    elif text in ["getc", "getchar", "fgetc"]:
+      citeStore(findings, path, tokens, scopes, k, lo)
+    inc k
+
+proc citeLexical(findings: var seq[Finding], path, src: string) =
+  ## MISRA C:2012 3.1, 3.2, and 4.1. Comment markers in the raw file, a
+  ## backslash that continues a // comment, and an escape that runs into the
+  ## end of its literal or past three octal digits.
+  let n = src.len
+  var line = 1
+  var i = 0
+  while i < n:
+    if src[i] == '\n':
+      inc line
+      inc i
+      continue
+    if src[i] == '/' and i + 1 < n and src[i + 1] == '/':
+      i += 2
+      while i < n:
+        if src[i] == '\\' and i + 1 < n and src[i + 1] == '\n':
+          findings.add(path, line, "3.2", "line splice in a // comment", true)
+          inc line
+          i += 2
+          continue
+        if src[i] == '\\' and i + 2 < n and src[i + 1] == '\r' and src[i + 2] == '\n':
+          findings.add(path, line, "3.2", "line splice in a // comment", true)
+          inc line
+          i += 3
+          continue
+        if src[i] == '\n':
+          inc line
+          inc i
+          break
+        if src[i] == '/' and i + 1 < n and (src[i + 1] == '/' or src[i + 1] == '*'):
+          let mark = if src[i + 1] == '/': "//" else: "/*"
+          findings.add(path, line, "3.1", "comment contains '" & mark & "'", true)
+          i += 2
+          continue
+        inc i
+      continue
+    if src[i] == '/' and i + 1 < n and src[i + 1] == '*':
+      i += 2
+      while i < n:
+        if src[i] == '\n':
+          inc line
+          inc i
+          continue
+        if src[i] == '*' and i + 1 < n and src[i + 1] == '/':
+          i += 2
+          break
+        if src[i] == '/' and i + 1 < n and (src[i + 1] == '/' or src[i + 1] == '*'):
+          let mark = if src[i + 1] == '/': "//" else: "/*"
+          findings.add(path, line, "3.1", "comment contains '" & mark & "'", true)
+          i += 2
+          continue
+        inc i
+      continue
+    if src[i] == '"' or src[i] == '\'':
+      let closer = src[i]
+      inc i
+      while i < n:
+        if src[i] == '\n':
+          break
+        if src[i] != '\\':
+          if src[i] == closer:
+            inc i
+            break
+          inc i
+          continue
+        var j = i + 1
+        if j < n and src[j] == '\r':
+          inc j
+        if j < n and src[j] == '\n':
+          inc line
+          i = j + 1
+          continue
+        if j < n and src[j] in {'x', 'X'}:
+          var k = j + 1
+          var digits = 0
+          while k < n and src[k] in {'0' .. '9', 'a' .. 'f', 'A' .. 'F'}:
+            inc digits
+            inc k
+          if digits > 0 and (k >= n or src[k] == closer):
+            findings.add(path, line, "4.1", "hex escape is not terminated", true)
+          i = if digits > 0: k else: j + 1
+          continue
+        if j < n and src[j] in {'0' .. '7'}:
+          var k = j
+          var digits = 0
+          while digits < 3 and k < n and src[k] in {'0' .. '7'}:
+            inc digits
+            inc k
+          if k < n and src[k] in {'0' .. '7'}:
+            findings.add(path, line, "4.1", "octal escape is not terminated", true)
+          i = k
+          continue
+        i = if j < n: j + 1 else: n
+      continue
+    inc i
+
+proc citeInline(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 8.10. inline with no static on the same declaration.
+  ## static inside the parameter list does not count.
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].text == "inline":
+      var lo = i
+      var depth = 0
+      while lo > 0:
+        let text = tokens[lo - 1].text
+        if depth == 0 and (text == ";" or text == "{" or text == "}"):
+          break
+        if text == ")" or text == "]":
+          inc depth
+        elif (text == "(" or text == "[") and depth > 0:
+          dec depth
+        dec lo
+      var hi = i
+      depth = 0
+      while hi < tokens.len:
+        let text = tokens[hi].text
+        if depth == 0 and (text == ";" or text == "{"):
+          break
+        if text == "(" or text == "[":
+          inc depth
+        elif (text == ")" or text == "]") and depth > 0:
+          dec depth
+        inc hi
+      var saw = false
+      depth = 0
+      var k = lo
+      while k < hi:
+        let text = tokens[k].text
+        if text == "(" or text == "[":
+          inc depth
+        elif (text == ")" or text == "]") and depth > 0:
+          dec depth
+        elif depth == 0 and text == "static":
+          saw = true
+        inc k
+      if not saw:
+        findings.add(path, tokens[i].line, "8.10", "inline without static", true)
+    inc i
+
+proc rootBoolean(tokens: seq[Tok], openAt, closeAt: int): bool =
+  ## The loosest operator of the expression is equality, relational, &&, ||, or !.
+  var lo = openAt + 1
+  var hi = closeAt
+  var changed = true
+  while changed and lo < hi:
+    changed = false
+    if tokens[lo].text == "(" and tokens[hi - 1].text == ")":
+      if matchDelim(tokens, lo, "(", ")") == hi - 1:
+        inc lo
+        dec hi
+        changed = true
+  var depth = 0
+  var best = -1
+  var bestBool = false
+  var i = lo
+  while i < hi:
+    if tokens[i].text == "(" or tokens[i].text == "[":
+      inc depth
+      inc i
+      continue
+    if (tokens[i].text == ")" or tokens[i].text == "]") and depth > 0:
+      dec depth
+      inc i
+      continue
+    if depth != 0:
+      inc i
+      continue
+    let t = tokens[i].text
+    let nxt = if i + 1 < hi: tokens[i + 1].text else: ""
+    var loose = -1
+    var isBool = false
+    var eat = 1
+    if t == "-" and nxt == ">":
+      eat = 2
+    elif t == ".":
+      discard
+    elif t == ",":
+      loose = 13
+    elif t == "?" or t == ":":
+      loose = 12
+    elif t == "=" and nxt == "=":
+      loose = 5
+      isBool = true
+      eat = 2
+    elif t == "=":
+      loose = 14
+    elif t == "|" and nxt == "|":
+      loose = 10
+      isBool = true
+      eat = 2
+    elif t == "|":
+      loose = 8
+    elif t == "&" and nxt == "&":
+      loose = 9
+      isBool = true
+      eat = 2
+    elif t == "&":
+      loose = 6
+    elif t == "^":
+      loose = 7
+    elif t == "!" and nxt == "=":
+      loose = 5
+      isBool = true
+      eat = 2
+    elif t == "!":
+      loose = 0
+      isBool = true
+    elif (t == "<" or t == ">") and nxt == t:
+      loose = 3
+      eat = 2
+    elif (t == "<" or t == ">") and nxt == "=":
+      loose = 4
+      isBool = true
+      eat = 2
+    elif t == "<" or t == ">":
+      loose = 4
+      isBool = true
+    elif nxt == "=" and t in ["+", "-", "*", "/", "%", "^"]:
+      loose = 14
+      eat = 2
+    elif t == "+" or t == "-":
+      loose = 2
+    elif t == "*" or t == "/" or t == "%":
+      loose = 1
+    elif t == "~":
+      loose = 0
+    if loose > best:
+      best = loose
+      bestBool = isBool
+    i += eat
+  best >= 0 and bestBool
+
+proc citeBoolSwitch(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 16.7. A switch expression whose loosest operator is boolean.
+  ## An identifier, and a comparison under + or ?, are not seen.
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].text == "switch":
+      let paren = sig(tokens, i + 1, tokens.len)
+      if paren < tokens.len and tokens[paren].text == "(":
+        let close = matchDelim(tokens, paren, "(", ")")
+        if close > paren and rootBoolean(tokens, paren, close):
+          findings.add(path, tokens[i].line, "16.7", "switch expression is boolean", true)
+    inc i
+
 proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBody]] =
   let tokens = lex(src)
   var findings: seq[Finding] = @[]
@@ -1950,6 +2452,13 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeCommas(findings, path, tokens)
   citeFlexible(findings, path, tokens)
   citeZeroDiv(findings, path, tokens)
+  citeUnsigned(findings, path, tokens)
+  citeShifts(findings, path, tokens)
+  citeTrigraphs(findings, path, src)
+  citeStaticBound(findings, path, tokens)
+  citeLexical(findings, path, src)
+  citeInline(findings, path, tokens)
+  citeBoolSwitch(findings, path, tokens)
   citeMacros(findings, path, tokens)
   citeStringAssign(findings, path, tokens)
   citeAssignUse(findings, path, tokens)
@@ -2058,6 +2567,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
         citeReach(findings, path, tokens, nxt + 1, finish)
         citeInvariant(findings, path, tokens, nxt + 1, finish)
         citeFloatFor(findings, path, tokens, nxt + 1, finish)
+        citeCharIo(findings, path, tokens, i, finish)
         funcs.add FuncBody(path: path, name: name, calls: calls)
         i = finish + 1
         continue
