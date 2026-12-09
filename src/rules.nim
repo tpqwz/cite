@@ -143,7 +143,13 @@ const
     ("2.2", "a dead store other than a name assigned to itself is not seen"),
     ("5.1", "an object, a macro, and the C90 six-character case-insensitive limit, are not seen"),
     ("5.2", "a repeated declarator in one list, a parameter, a file-scope object, and a name repeated across a preprocessor line, are not seen"),
+    ("5.3", "a member, a tag, a declarator in parentheses, a name from another file, and a K&R name in the parameter list, are not seen"),
+    ("5.4", "a macro defined in a file that was not passed is not seen"),
+    ("5.5", "a macro from another file, a difference in case, and the C90 six-character limit, are not seen"),
+    ("5.6", "a typedef whose name sits in parentheses, a repeated declarator in one typedef, and a file that was not passed, are not seen"),
     ("5.7", "a tag defined again in another file is not seen"),
+    ("5.8", "a declarator in parentheses, a static object, and a file that was not passed, are not seen"),
+    ("5.9", "a block-scope static, a declarator in parentheses, and a file that was not passed, are not seen"),
     ("6.1", "a typedef or a macro used as the bit-field type is not seen"),
     ("6.2", "a typedef width, an unnamed field, and a width that is not the literal 1, are not seen"),
     ("7.2", "a constant whose unsigned type depends on the width of long is not seen"),
@@ -157,6 +163,8 @@ const
     ("9.4", "a positional overlap, and a designator that is not .name or a simple index, are not seen"),
     ("9.5", "an array bound written as a macro, and a designator that is not .name or [index] =, are not seen"),
     ("11.1", "a conversion without a cast, and a function named only in another file, are not seen"),
+    ("11.4", "a typedef, a call, a pointer to void, and a name declared in another file, are not seen"),
+    ("11.6", "a typedef, a call, a member, and a name declared in another file, are not seen"),
     ("11.8", "a cast of a call, a typedef that hides the qualifier, and a cast other than a name or one field index, are not seen"),
     ("11.9", "a pointer hidden by a typedef, and a null constant other than a lone integer zero, are not seen"),
     ("13.1", "a call, a volatile read, and an initializer that is not a brace list, are not seen"),
@@ -166,10 +174,14 @@ const
     ("12.2", "a shift count in 0..63, a count that is not an integer literal, or a shift written in a macro, is not seen"),
     ("12.5", "an array parameter whose brackets are hidden by a typedef, and a K&R definition, are not seen"),
     ("14.3", "a controlling expression that is invariant only because of its values is not seen"),
+    ("14.4", "a name, a call, and a member used as the controlling expression are not seen"),
     ("16.7", "a switch expression whose boolean type is not the top-level operator is not seen"),
     ("17.4", "a path that leaves a non-void function without a return keyword is not seen"),
+    ("17.7", "a function defined in another file, and a call through a pointer, are not seen"),
     ("18.5", "a pointer level hidden by a typedef, a macro, or parentheses around the star is not seen"),
     ("18.6", "an address stored and returned later, a member or an element, and a declarator in parentheses or in a for-init, are not seen"),
+    ("18.8", "a bound whose name this file does not declare is not seen"),
+    ("20.8", "a controlling expression that is not one integer literal or a defined test is not seen"),
     ("21.19", "a store through a pointer or a member, a typedef, and signed char, are not seen"),
     ("21.20", "a use inside a call, in a nested brace, or after a conditional, is not seen"),
     ("22.2", "free of a cast, of a call, or of an expression that does not start with &, is not seen"),
@@ -229,14 +241,14 @@ const
   ## What --matrix prints as checked. Every rule-table id belongs here.
   ## --self-test fails when one is missing or has no counted case.
   checkedIds* = [
-    "2.1", "2.2", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "5.2", "5.7", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "9.5", "11.1", "11.8", "11.9",
+    "2.1", "2.2", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "9.5", "11.1", "11.4", "11.6", "11.8", "11.9",
     "12.2", "12.3", "12.5",
     "13.1", "13.2", "13.4", "13.5", "13.6",
-    "14.1", "14.3",
+    "14.1", "14.3", "14.4",
     "15.1", "15.2", "15.3", "15.4", "15.5", "15.6", "15.7",
-    "16.2", "16.3", "16.4", "16.5", "16.6", "16.7", "17.1", "17.2", "17.4", "17.6", "17.8",
-    "18.5", "18.6", "18.7", "19.2",
-    "20.1", "20.2", "20.3", "20.4", "20.5", "20.7", "20.10", "20.11", "20.12", "20.13", "20.14",
+    "16.2", "16.3", "16.4", "16.5", "16.6", "16.7", "17.1", "17.2", "17.4", "17.6", "17.7", "17.8",
+    "18.5", "18.6", "18.7", "18.8", "19.2",
+    "20.1", "20.2", "20.3", "20.4", "20.5", "20.7", "20.8", "20.10", "20.11", "20.12", "20.13", "20.14",
     "21.1", "21.3", "21.4", "21.5", "21.6", "21.7", "21.8", "21.9", "21.10",
     "21.11", "21.12", "21.19", "21.20", "22.2", "22.5", "22.6",
     "CON36-C", "DCL16-C", "DCL31-C", "DCL37-C", "DCL38-C", "DCL40-C", "DCL41-C", "ENV30-C", "ENV33-C", "ENV34-C", "ERR33-C", "ERR34-C",
@@ -244,7 +256,7 @@ const
     "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C", "STR31-C", "STR38-C",
   ]
   ## Checked for a slice, still not decided for the rest of the guideline.
-  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.7", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "16.7", "17.4", "18.5", "18.6", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
+  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.4", "11.6", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "14.4", "16.7", "17.4", "17.7", "18.5", "18.6", "18.8", "20.8", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
   keywordList = [
     "auto", "break", "case", "char", "const", "continue", "default", "do",
     "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",

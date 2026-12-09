@@ -37,6 +37,18 @@ type
     kind*: string
     name*: string
     decl*: bool
+  TypedefRef* = object
+    path*: string
+    line*: int
+    name*: string
+    live*: bool
+  ExtObj* = object
+    path*: string
+    line*: int
+    name*: string
+    tentative*: bool
+    live*: bool
+    internal*: bool
 
 proc add(findings: var seq[Finding], path: string, line: int, rule, text: string, required: bool) =
   findings.add Finding(path: path, line: line, rule: rule, text: text, required: required)
@@ -324,6 +336,141 @@ proc guardMacro(text: string): string =
 
 proc pragmaOnce(text: string): bool =
   directiveWord(text) == "pragma" and afterDirective(text) == "once"
+
+proc definedTest(rest: string): bool =
+  ## `defined name` and `defined(name)`, with one optional `!`.
+  var s = rest.strip()
+  if s.len > 1 and s[0] == '!' and s[1] != '=':
+    s = s[1 .. ^1].strip()
+  if not s.startsWith("defined"):
+    return false
+  s = s[len("defined") .. ^1].strip()
+  if s.len >= 3 and s[0] == '(' and s[^1] == ')':
+    s = s[1 .. ^2].strip()
+  if s.len == 0 or s[0] notin {'a' .. 'z', 'A' .. 'Z', '_'}:
+    return false
+  for c in s:
+    if c notin {'a' .. 'z', 'A' .. 'Z', '0' .. '9', '_'}:
+      return false
+  true
+
+proc ifDigit(c: char, base: int): int =
+  if c in {'0' .. '9'}:
+    result = ord(c) - ord('0')
+  elif c in {'a' .. 'f'}:
+    result = ord(c) - ord('a') + 10
+  elif c in {'A' .. 'F'}:
+    result = ord(c) - ord('A') + 10
+  else:
+    return -1
+  if result >= base:
+    return -1
+  return result
+
+proc stripDirectiveNote(text: string): string =
+  ## Drop a comment on a #if condition. The condition itself is what 20.8 sees.
+  var quote = '\0'
+  var i = 0
+  while i < text.len:
+    let c = text[i]
+    if quote != '\0':
+      if c == '\\' and i + 1 < text.len:
+        i += 2
+        continue
+      if c == quote:
+        quote = '\0'
+      inc i
+      continue
+    if c == '"' or c == '\'':
+      quote = c
+    elif c == '/' and i + 1 < text.len and (text[i + 1] == '/' or text[i + 1] == '*'):
+      return text[0 ..< i].strip()
+    inc i
+  text.strip()
+
+proc ifZeroOrOne(body: string): string =
+  ## "ok" when the literal is 0 or 1, "bad" when it is another integer,
+  ## "near" when it is not one literal.
+  var s = stripDirectiveNote(body)
+  if s.len >= 3 and s[0] == '(' and s[^1] == ')':
+    var depth = 0
+    var wraps = true
+    for i, c in s:
+      if c == '(':
+        inc depth
+      elif c == ')':
+        dec depth
+        if depth == 0 and i != s.len - 1:
+          wraps = false
+    if wraps and depth == 0:
+      s = s[1 .. ^2].strip()
+  while s.len > 0 and s[^1] in {'u', 'U', 'l', 'L'}:
+    s.setLen(s.len - 1)
+  if s.len == 0:
+    return "near"
+  var base = 10
+  var digits = s
+  if s.len > 2 and s[0] == '0' and s[1] in {'x', 'X'}:
+    base = 16
+    digits = s[2 .. ^1]
+  elif s.len > 1 and s[0] == '0':
+    base = 8
+    digits = s
+  if digits.len == 0:
+    return "near"
+  var value = 0
+  var above = false
+  for c in digits:
+    let d = ifDigit(c, base)
+    if d < 0:
+      return "near"
+    if not above:
+      value = value * base + d
+      if value > 1:
+        above = true
+  if above: "bad" else: "ok"
+
+proc citeIfOne(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 20.8. A #if or #elif whose condition is one integer literal
+  ## other than 0 or 1. defined() is 0 or 1. Any other expression stays not decided.
+  for tok in tokens:
+    if tok.kind != tkPp:
+      continue
+    let word = directiveWord(tok.text)
+    if word notin ["if", "elif"]:
+      continue
+    let rest = stripDirectiveNote(afterDirective(tok.text))
+    if definedTest(rest):
+      continue
+    let kind = ifZeroOrOne(rest)
+    if kind == "bad":
+      findings.add(path, tok.line, "20.8", "controlling expression is not 0 or 1", true)
+    elif kind == "near":
+      noteNear("20.8")
+
+proc citeDistinctMacros(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 5.4. Macro names in this file that share their first 31
+  ## characters and then differ. The same name is a redefinition and is quiet.
+  ## A macro defined in a file that was not passed is not seen.
+  var group = initTable[string, seq[tuple[line: int, name: string]]]()
+  for tok in tokens:
+    if tok.kind != tkPp:
+      continue
+    let name = defineName(tok.text)
+    if name.len == 0:
+      continue
+    var key = name
+    if key.len > 31:
+      key = key[0 ..< 31]
+    group.mgetOrPut(key, @[]).add((line: tok.line, name: name))
+  for key, items in group:
+    var names = initHashSet[string]()
+    for item in items:
+      names.incl(item.name)
+    if names.len > 1:
+      for item in items:
+        findings.add(path, item.line, "5.4",
+          "macro '" & item.name & "' shares its first 31 characters", true)
 
 proc citeHeaderGuard(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## Directive 4.10 and PRE06-C. A .h file whose first token is not a guard
@@ -2486,8 +2633,11 @@ proc citeInline(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
         findings.add(path, tokens[i].line, "8.10", "inline without static", true)
     inc i
 
-proc rootBoolean(tokens: seq[Tok], openAt, closeAt: int): bool =
-  ## The loosest operator of the expression is equality, relational, &&, ||, or !.
+proc exprClass(tokens: seq[Tok], openAt, closeAt: int): string =
+  ## "bool" when the loosest operator is equality, relational, &&, ||, or !.
+  ## "scalar" when that operator is arithmetic, bitwise, shift, assignment,
+  ## comma, or ?:, or when the expression is only a numeric literal.
+  ## "bare" when it is a name, a call, or a member. "empty" when there is none.
   var lo = openAt + 1
   var hi = closeAt
   var changed = true
@@ -2520,7 +2670,10 @@ proc rootBoolean(tokens: seq[Tok], openAt, closeAt: int): bool =
     var isBool = false
     var eat = 1
     if t == "-" and nxt == ">":
-      eat = 2
+      if i > lo and tokens[i - 1].text == "-":
+        loose = 2
+      else:
+        eat = 2
     elif t == ".":
       discard
     elif t == ",":
@@ -2577,7 +2730,74 @@ proc rootBoolean(tokens: seq[Tok], openAt, closeAt: int): bool =
       best = loose
       bestBool = isBool
     i += eat
-  best >= 0 and bestBool
+  if best >= 0:
+    return if bestBool: "bool" else: "scalar"
+  var nums = 0
+  var other = 0
+  var depth2 = 0
+  var j = lo
+  while j < hi:
+    if tokens[j].text == "(" or tokens[j].text == "[":
+      inc depth2
+    elif (tokens[j].text == ")" or tokens[j].text == "]") and depth2 > 0:
+      dec depth2
+    elif depth2 == 0 and tokens[j].kind != tkPp:
+      if tokens[j].kind == tkNum:
+        inc nums
+      else:
+        inc other
+    inc j
+  if nums == 0 and other == 0:
+    return "empty"
+  if other == 0:
+    return "scalar"
+  "bare"
+
+proc rootBoolean(tokens: seq[Tok], openAt, closeAt: int): bool =
+  exprClass(tokens, openAt, closeAt) == "bool"
+
+proc forCondition(tokens: seq[Tok], openAt, closeAt: int): tuple[lo, hi: int] =
+  ## The middle clause of `for (init; cond; step)`.
+  result = (lo: -1, hi: -1)
+  var depth = 0
+  var semis: seq[int] = @[]
+  for k in openAt + 1 ..< closeAt:
+    let text = tokens[k].text
+    if text == "(" or text == "[":
+      inc depth
+    elif (text == ")" or text == "]") and depth > 0:
+      dec depth
+    elif depth == 0 and text == ";":
+      semis.add(k)
+  if semis.len >= 2:
+    result = (lo: semis[0], hi: semis[1])
+
+proc citeBoolCtrl(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 14.4. The controlling expression of if, while, or for is
+  ## not boolean. A comparison, &&, ||, and ! are quiet. A name, a call, and
+  ## a member stay not decided. `for (;;)` has no expression.
+  var i = 0
+  while i < tokens.len:
+    let word = tokens[i].text
+    if word in ["if", "while", "for"]:
+      let paren = sig(tokens, i + 1, tokens.len)
+      if paren < tokens.len and tokens[paren].text == "(":
+        let close = matchDelim(tokens, paren, "(", ")")
+        if close > paren:
+          var lo = paren
+          var hi = close
+          if word == "for":
+            let mid = forCondition(tokens, paren, close)
+            lo = mid.lo
+            hi = mid.hi
+          if lo >= 0 and hi > lo:
+            let kind = exprClass(tokens, lo, hi)
+            if kind == "scalar":
+              findings.add(path, tokens[i].line, "14.4",
+                "controlling expression is not boolean", true)
+            elif kind == "bare":
+              noteNear("14.4")
+    inc i
 
 proc citeBoolSwitch(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 16.7. A switch expression whose loosest operator is boolean.
@@ -2657,6 +2877,214 @@ proc tagRefs(path: string, tokens: seq[Tok]): seq[TagRef] =
         result.add TagRef(path: path, line: tokens[nxt].line, kind: text,
           name: tokens[nxt].text, decl: decl)
     inc i
+
+proc typedefNameAt(tokens: seq[Tok], start: int): int =
+  ## The last declarator name of this typedef, outside braces and parentheses.
+  ## `typedef void (*fn)(int)` has no such name and stays not decided.
+  result = -1
+  var paren = 0
+  var k = start + 1
+  while k < tokens.len:
+    if tokens[k].kind == tkPp:
+      inc k
+      continue
+    let text = tokens[k].text
+    if text == "{":
+      let close = matchDelim(tokens, k, "{", "}")
+      if close < 0:
+        return -1
+      k = close + 1
+      continue
+    if text == "(" or text == "[":
+      inc paren
+    elif (text == ")" or text == "]") and paren > 0:
+      dec paren
+    elif paren == 0 and text == ";":
+      return result
+    elif paren == 0 and tokens[k].kind == tkIdent and not isKeyword(text):
+      result = k
+    inc k
+  return -1
+
+proc typedefRefs(path: string, tokens: seq[Tok]): seq[TypedefRef] =
+  ## One typedef name. `live` means an earlier declaration of that name is
+  ## still visible, so a `#else` arm does not make a second name.
+  var seen = initHashSet[string]()
+  var pp: seq[PpNames] = @[]
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkPp:
+      let word = directiveWord(tokens[i].text)
+      if word in ["if", "ifdef", "ifndef", "else", "elif", "elifdef", "elifndef", "endif"]:
+        branchNames(pp, seen, word)
+      inc i
+      continue
+    if tokens[i].text == "typedef":
+      let nameAt = typedefNameAt(tokens, i)
+      if nameAt >= 0:
+        let name = tokens[nameAt].text
+        let live = name in seen
+        if not live:
+          seen.incl(name)
+        result.add TypedefRef(path: path, line: tokens[nameAt].line, name: name, live: live)
+    inc i
+
+proc declStorage(tokens: seq[Tok], nameAt: int): tuple[isStatic, isExtern, isTypedef: bool] =
+  var depth = 0
+  var k = nameAt - 1
+  while k >= 0:
+    let text = tokens[k].text
+    if text == ")" or text == "]":
+      inc depth
+    elif text == "(" or text == "[":
+      if depth == 0:
+        break
+      dec depth
+    elif depth == 0 and text in [";", "{", "}"]:
+      break
+    elif depth == 0 and text == "static":
+      result.isStatic = true
+    elif depth == 0 and text == "extern":
+      result.isExtern = true
+    elif depth == 0 and text == "typedef":
+      result.isTypedef = true
+    dec k
+
+proc hasInit(tokens: seq[Tok], nameAt: int): bool =
+  var depth = 0
+  var k = nameAt + 1
+  while k < tokens.len:
+    if tokens[k].kind == tkPp:
+      inc k
+      continue
+    let text = tokens[k].text
+    if text == "(" or text == "[" or text == "{":
+      inc depth
+    elif (text == ")" or text == "]" or text == "}") and depth > 0:
+      dec depth
+    elif depth == 0 and (text == "," or text == ";"):
+      return false
+    elif depth == 0 and text == "=":
+      return true
+    inc k
+  false
+
+proc objectDecl(tokens: seq[Tok], nameAt: int): bool
+proc laterDeclarator(tokens: seq[Tok], nameAt: int): bool
+proc matchParenBack(tokens: seq[Tok], closeAt: int): int
+
+proc specBefore(tokens: seq[Tok], nameAt: int): bool =
+  ## A declaration specifier sits before this name. Typedef names count.
+  var k = nameAt - 1
+  var depth = 0
+  while k >= 0:
+    let text = tokens[k].text
+    if text == ")" or text == "]":
+      inc depth
+    elif text == "(" or text == "[":
+      if depth == 0:
+        return false
+      dec depth
+    elif depth == 0 and text in [";", "{", "}", ","]:
+      return false
+    elif depth == 0 and (text in declSpecs or text in ["*", "const", "volatile", "restrict"]):
+      return true
+    elif depth != 0 or tokens[k].kind != tkIdent or isKeyword(text):
+      return false
+    dec k
+  false
+
+proc fileObject(tokens: seq[Tok], nameAt: int): bool =
+  ## The declarator, not a typedef name used as its type.
+  let nxt = sig(tokens, nameAt + 1, tokens.len)
+  if nxt < tokens.len and tokens[nxt].text in ["*", "const", "volatile", "restrict"]:
+    return false
+  if nxt < tokens.len and tokens[nxt].kind == tkIdent and not isKeyword(tokens[nxt].text):
+    return false
+  if nxt < tokens.len and tokens[nxt].text == "(":
+    return false
+  if objectDecl(tokens, nameAt) or laterDeclarator(tokens, nameAt):
+    return true
+  if nxt < tokens.len and tokens[nxt].text == "[" and hasSpecifier(tokens, nameAt):
+    return true
+  nxt < tokens.len and tokens[nxt].text in [";", "=", ",", "["] and specBefore(tokens, nameAt)
+
+proc extObjs(path: string, tokens: seq[Tok]): seq[ExtObj] =
+  ## A file-scope object. `static` is internal linkage. `extern` without an
+  ## initializer is not a definition. A second tentative in this file is the
+  ## same object, so `live` is only a repeated sighting.
+  var seen = initHashSet[string]()
+  var seenStatic = initHashSet[string]()
+  var pp: seq[PpNames] = @[]
+  var ppStatic: seq[PpNames] = @[]
+  var brace = 0
+  var paren = 0
+  var knr = false
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkPp:
+      if brace == 0:
+        let word = directiveWord(tokens[i].text)
+        if word in ["if", "ifdef", "ifndef", "else", "elif", "elifdef", "elifndef", "endif"]:
+          branchNames(pp, seen, word)
+          branchNames(ppStatic, seenStatic, word)
+      inc i
+      continue
+    let text = tokens[i].text
+    if text == "{":
+      knr = false
+      inc brace
+    elif text == "}":
+      if brace > 0:
+        dec brace
+    elif text == "(" or text == "[":
+      inc paren
+    elif text == ")" or text == "]":
+      if paren > 0:
+        dec paren
+    elif brace == 0 and paren == 0 and tokens[i].kind == tkIdent and not isKeyword(text) and
+        i + 1 < tokens.len and tokens[i + 1].text == "(":
+      let close = matchDelim(tokens, i + 1, "(", ")")
+      if close >= 0 and declaratorTail(tokens, close) == "knr":
+        knr = true
+    elif brace == 0 and paren == 0 and not knr and tokens[i].kind == tkIdent and
+        not isKeyword(text) and fileObject(tokens, i):
+      let store = declStorage(tokens, i)
+      let init = hasInit(tokens, i)
+      if not store.isTypedef and (store.isStatic or not store.isExtern or init):
+        let live = if store.isStatic: text in seenStatic else: text in seen
+        if store.isStatic:
+          if not live:
+            seenStatic.incl(text)
+        elif not live:
+          seen.incl(text)
+        result.add ExtObj(path: path, line: tokens[i].line, name: text,
+          tentative: not init, live: live, internal: store.isStatic)
+    inc i
+
+proc dupTypedefs*(items: seq[TypedefRef]): seq[Finding] =
+  ## MISRA C:2012 5.6. The same typedef name, or the same first 31 characters,
+  ## in the files that were passed. A pair split by `#else` is one name.
+  ## A file that was not passed is not seen.
+  var group = initTable[string, seq[TypedefRef]]()
+  for item in items:
+    var key = item.name
+    if key.len > 31:
+      key = key[0 ..< 31]
+    group.mgetOrPut(key, @[]).add(item)
+  for _, rows in group:
+    var names = initHashSet[string]()
+    var paths = initHashSet[string]()
+    var live = false
+    for row in rows:
+      names.incl(row.name)
+      paths.incl(row.path)
+      if row.live:
+        live = true
+    if names.len > 1 or paths.len > 1 or live:
+      for row in rows:
+        result.add Finding(path: row.path, line: row.line, rule: "5.6",
+          text: "typedef '" & row.name & "' is not unique", required: true)
 
 proc unusedTags*(tags: seq[TagRef]): seq[Finding] =
   ## MISRA C:2012 2.4. A tag declaration that no passed file uses again.
@@ -4660,6 +5088,41 @@ proc citeArity(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
               "call to '" & tokens[i].text & "' has " & $args & " arguments", true)
     inc i
 
+proc citeUsedReturn(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 17.7. A call whose value is thrown away, when this file
+  ## defines that function with a non-void return. A void function is quiet.
+  ## An assignment, a return, and any other use are quiet. A cast to void
+  ## still throws the value away. A function this file does not define, and
+  ## a call through a pointer, stay not decided.
+  var returns = initHashSet[string]()
+  var voids = initHashSet[string]()
+  var i = 0
+  while i + 1 < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text) and tokens[i + 1].text == "(":
+      let close = matchDelim(tokens, i + 1, "(", ")")
+      if close >= 0:
+        let tail = declaratorTail(tokens, close)
+        if tail == "{" or tail == "knr":
+          if returnsValue(tokens, i):
+            returns.incl(tokens[i].text)
+          else:
+            voids.incl(tokens[i].text)
+    inc i
+  i = 0
+  while i + 1 < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text) and tokens[i + 1].text == "(":
+      let name = tokens[i].text
+      if name in returns and name notin voids:
+        let close = matchDelim(tokens, i + 1, "(", ")")
+        if close >= 0:
+          let tail = declaratorTail(tokens, close)
+          let decl = tail == "{" or tail == "knr" or
+              (tail in [";", ","] and hasSpecifier(tokens, i))
+          if not decl and resultIgnored(tokens, i, i + 1):
+            findings.add(path, tokens[i].line, "17.7",
+              "return value of '" & name & "' is not used", true)
+    inc i
+
 proc citeSelfAssign(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 2.2. A statement that stores a name into itself.
   ## `name = name + 1` is quiet. Any other dead store is not seen.
@@ -4725,6 +5188,89 @@ proc braceHasDesignator(tokens: seq[Tok], openAt: int): bool =
         return true
     inc j
   false
+
+proc matchBracketBack(tokens: seq[Tok], closeAt: int): int =
+  var depth = 0
+  for i in countdown(closeAt, 0):
+    if tokens[i].text == "]":
+      inc depth
+    elif tokens[i].text == "[":
+      dec depth
+      if depth == 0:
+        return i
+  -1
+
+proc declaratorBracket(tokens: seq[Tok], at: int): bool =
+  ## A `[` in a declarator. `a[i]` and `f()[i]` are uses.
+  let prev = prevSig(tokens, at - 1)
+  if prev < 0:
+    return false
+  if tokens[prev].text == "]":
+    let open = matchBracketBack(tokens, prev)
+    return open >= 0 and declaratorBracket(tokens, open)
+  if tokens[prev].kind == tkIdent and not isKeyword(tokens[prev].text):
+    return hasSpecifier(tokens, prev) or specBefore(tokens, prev)
+  if tokens[prev].text == ")":
+    let open = matchParenBack(tokens, prev)
+    if open < 0:
+      return false
+    return hasSpecifier(tokens, open) or specBefore(tokens, open)
+  false
+
+proc boundOf(tokens: seq[Tok], lo, hi: int, names: HashSet[string]): string =
+  ## "star" is `[*]`. "vla" names an object. "near" names something else.
+  ## "const" is a literal, an operator, or sizeof. "empty" is `[]`.
+  var stars = 0
+  var other = 0
+  var objs = 0
+  var unknowns = 0
+  var i = lo
+  while i < hi:
+    if tokens[i].kind == tkPp:
+      inc i
+      continue
+    let text = tokens[i].text
+    if tokens[i].kind == tkIdent and not isKeyword(text):
+      if text in names:
+        inc objs
+      else:
+        inc unknowns
+    elif text == "*":
+      inc stars
+    elif text != "[" and text != "]":
+      inc other
+    inc i
+  if objs > 0:
+    return "vla"
+  if unknowns > 0:
+    return "near"
+  if stars == 1 and other == 0:
+    return "star"
+  if stars == 0 and other == 0:
+    return "empty"
+  "const"
+
+proc citeVla(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 18.8. A declarator bound that is `[*]` or that names an
+  ## object in this file. A literal, `[]`, and sizeof stay quiet. A name this
+  ## file does not declare stays not decided.
+  var names = initHashSet[string]()
+  for i, tok in tokens:
+    if tok.kind == tkIdent and not isKeyword(tok.text) and
+        (objectDecl(tokens, i) or laterDeclarator(tokens, i) or fileObject(tokens, i)):
+      names.incl(tok.text)
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].text == "[" and declaratorBracket(tokens, i):
+      let close = matchDelim(tokens, i, "[", "]")
+      if close > i:
+        let kind = boundOf(tokens, i + 1, close, names)
+        if kind == "vla" or kind == "star":
+          findings.add(path, tokens[i].line, "18.8", "variable length array", true)
+        elif kind == "near":
+          noteNear("18.8")
+        i = close
+    inc i
 
 proc citeArrayBound(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 9.5. An array with an empty bound and a designated initializer.
@@ -4835,6 +5381,216 @@ proc functionPointerType(tokens: seq[Tok], openAt, closeAt: int): bool =
           return true
     inc i
   false
+
+proc starBefore(tokens: seq[Tok], nameAt: int): bool =
+  var k = nameAt - 1
+  while k >= 0 and tokens[k].text in ["const", "volatile", "restrict"]:
+    dec k
+  k >= 0 and tokens[k].text == "*"
+
+proc voidPointerName(tokens: seq[Tok], nameAt: int): bool =
+  ## `void *name`. `void **name` is a pointer to a pointer.
+  var k = nameAt - 1
+  var stars = 0
+  while k >= 0 and tokens[k].text in ["*", "const", "volatile", "restrict"]:
+    if tokens[k].text == "*":
+      inc stars
+    dec k
+  stars == 1 and k >= 0 and tokens[k].text == "void"
+
+proc citePtrInt(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 11.4. A cast between a pointer to an object and an integer.
+  ## A null pointer constant, a pointer to void, a typedef, a call, a member,
+  ## and a function pointer stay quiet.
+  const intWords = ["char", "short", "int", "long", "signed", "unsigned",
+                    "_Bool", "bool", "size_t"]
+  var ptrs = initHashSet[string]()
+  var ints = initHashSet[string]()
+  var fns = initHashSet[string]()
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text):
+      let name = tokens[i].text
+      if i + 1 < tokens.len and tokens[i + 1].text == "(":
+        let close = matchDelim(tokens, i + 1, "(", ")")
+        if close >= 0:
+          let tail = declaratorTail(tokens, close)
+          if tail == "{" or tail == "knr" or (tail in [";", ","] and hasSpecifier(tokens, i)):
+            fns.incl(name)
+      elif (objectDecl(tokens, i) or laterDeclarator(tokens, i) or fileObject(tokens, i)) and
+          not (i + 1 < tokens.len and tokens[i + 1].text == "("):
+        if starBefore(tokens, i) and not voidPointerName(tokens, i):
+          ptrs.incl(name)
+        else:
+          var k = i - 1
+          var depth = 0
+          var kind = ""
+          while k >= 0 and kind.len == 0:
+            let text = tokens[k].text
+            if text == ")" or text == "]":
+              inc depth
+            elif text == "(" or text == "[":
+              if depth == 0:
+                break
+              dec depth
+            elif depth == 0 and text in [";", "{", "}"]:
+              break
+            elif depth == 0 and text in intWords:
+              kind = "int"
+            elif depth == 0 and text in ["float", "double", "void", "struct", "union", "enum"]:
+              kind = "other"
+            elif depth == 0 and tokens[k].kind == tkIdent and not isKeyword(text):
+              kind = "other"
+            dec k
+          if kind == "int":
+            ints.incl(name)
+    inc i
+  i = 0
+  while i < tokens.len:
+    if tokens[i].text == "(" and opensCast(tokens, i):
+      let close = matchDelim(tokens, i, "(", ")")
+      if close > i:
+        var stars = 0
+        var intT = false
+        var voidT = false
+        var objT = false
+        var skip = false
+        var k = i + 1
+        while k < close and not skip:
+          let text = tokens[k].text
+          if text == "*":
+            inc stars
+          elif text in ["const", "volatile", "restrict"] or tokens[k].kind == tkPp:
+            discard
+          elif text == "void":
+            voidT = true
+          elif text in intWords:
+            intT = true
+          elif text in ["struct", "union", "enum"]:
+            objT = true
+          elif text in ["float", "double"]:
+            objT = true
+          else:
+            skip = true
+          inc k
+        let toPtr = not skip and stars > 0 and not voidT and (intT or objT)
+        let toInt = not skip and stars == 0 and intT and not voidT and not objT
+        if (toPtr or toInt) and close + 1 < tokens.len:
+          let op = close + 1
+          let opText = tokens[op].text
+          var hit = false
+          if opText == "&" and not (op + 1 < tokens.len and tokens[op + 1].text == "&"):
+            let named = op + 1 < tokens.len and tokens[op + 1].kind == tkIdent and
+                tokens[op + 1].text in fns
+            hit = toInt and not named
+          elif tokens[op].kind == tkNum and not intZero(opText):
+            hit = toPtr
+          elif tokens[op].kind == tkIdent and not isKeyword(opText):
+            let nxt = sig(tokens, op + 1, tokens.len)
+            var member = false
+            if nxt < tokens.len and tokens[nxt].text in [".", "[", "("]:
+              member = true
+            elif nxt + 1 < tokens.len and tokens[nxt].text == "-" and tokens[nxt + 1].text == ">":
+              member = true
+            if not member and toInt and opText in ptrs and opText notin ints:
+              hit = true
+            elif not member and toPtr and opText in ints and opText notin ptrs:
+              hit = true
+          if hit:
+            findings.add(path, tokens[i].line, "11.4",
+              "cast between a pointer and an integer", false)
+    inc i
+
+proc operandMember(tokens: seq[Tok], op: int): bool =
+  let nxt = sig(tokens, op + 1, tokens.len)
+  if nxt >= tokens.len:
+    return false
+  if tokens[nxt].text in [".", "[", "("]:
+    return true
+  nxt + 1 < tokens.len and tokens[nxt].text == "-" and tokens[nxt + 1].text == ">"
+
+proc citeVoidArith(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 11.6. A cast between pointer to void and an arithmetic type.
+  ## A null pointer constant, a typedef, a call, and a member stay quiet.
+  ## A name declared as both `void *` and another pointer stays quiet.
+  const arithWords = ["char", "short", "int", "long", "signed", "unsigned",
+                      "_Bool", "bool", "size_t", "float", "double"]
+  var voids = initHashSet[string]()
+  var notVoid = initHashSet[string]()
+  var arith = initHashSet[string]()
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text) and
+        (objectDecl(tokens, i) or laterDeclarator(tokens, i) or fileObject(tokens, i)) and
+        not (i + 1 < tokens.len and tokens[i + 1].text == "("):
+      let name = tokens[i].text
+      if voidPointerName(tokens, i):
+        voids.incl(name)
+      elif starBefore(tokens, i):
+        notVoid.incl(name)
+      else:
+        var k = i - 1
+        var depth = 0
+        var kind = ""
+        while k >= 0 and kind.len == 0:
+          let text = tokens[k].text
+          if text == ")" or text == "]":
+            inc depth
+          elif text == "(" or text == "[":
+            if depth == 0:
+              break
+            dec depth
+          elif depth == 0 and text in [";", "{", "}"]:
+            break
+          elif depth == 0 and text in arithWords:
+            kind = "arith"
+          elif depth == 0 and (text in ["struct", "union", "enum", "void"] or
+              (tokens[k].kind == tkIdent and not isKeyword(text))):
+            kind = "other"
+          dec k
+        if kind == "arith":
+          arith.incl(name)
+    inc i
+  i = 0
+  while i < tokens.len:
+    if tokens[i].text == "(" and opensCast(tokens, i):
+      let close = matchDelim(tokens, i, "(", ")")
+      if close > i and close + 1 < tokens.len:
+        var stars = 0
+        var voidT = false
+        var arithT = false
+        var other = false
+        var k = i + 1
+        while k < close and not other:
+          let text = tokens[k].text
+          if text == "*":
+            inc stars
+          elif text in ["const", "volatile", "restrict"] or tokens[k].kind == tkPp:
+            discard
+          elif text == "void":
+            voidT = true
+          elif text in arithWords:
+            arithT = true
+          else:
+            other = true
+          inc k
+        let toVoid = not other and voidT and not arithT and stars == 1
+        let toArith = not other and arithT and not voidT and stars == 0
+        let op = close + 1
+        if not operandMember(tokens, op):
+          let opText = tokens[op].text
+          var hit = false
+          if tokens[op].kind == tkNum and not intZero(opText):
+            hit = toVoid
+          elif tokens[op].kind == tkIdent and not isKeyword(opText):
+            if toVoid and opText in arith and opText notin voids:
+              hit = true
+            elif toArith and opText in voids and opText notin arith and opText notin notVoid:
+              hit = true
+          if hit:
+            findings.add(path, tokens[i].line, "11.6",
+              "cast between void pointer and an arithmetic type", true)
+    inc i
 
 proc citeFnCast(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 11.1. A cast to a function pointer, or a cast of a function
@@ -5099,6 +5855,325 @@ proc objectDecl(tokens: seq[Tok], nameAt: int): bool =
   let prev = prevSig(tokens, k - 1)
   prev >= 0 and tokens[prev].text in ["struct", "union", "enum", ";", "{", "}", ",", "("]
 
+proc opensEnum(tokens: seq[Tok], braceAt: int): bool =
+  var k = prevSig(tokens, braceAt - 1)
+  if k < 0:
+    return false
+  if tokens[k].text == "enum":
+    return true
+  if tokens[k].kind == tkIdent and not isKeyword(tokens[k].text):
+    k = prevSig(tokens, k - 1)
+    return k >= 0 and tokens[k].text == "enum"
+  false
+
+proc matchParenBack(tokens: seq[Tok], closeAt: int): int =
+  var depth = 0
+  for i in countdown(closeAt, 0):
+    if tokens[i].text == ")":
+      inc depth
+    elif tokens[i].text == "(":
+      dec depth
+      if depth == 0:
+        return i
+  -1
+
+proc laterDeclarator(tokens: seq[Tok], nameAt: int): bool =
+  ## The name in `int a, b`. A star before that name stays not decided.
+  if nameAt + 1 < tokens.len and tokens[nameAt + 1].text in ["(", "["]:
+    return false
+  let prev = prevSig(tokens, nameAt - 1)
+  if prev < 0 or tokens[prev].text != ",":
+    return false
+  var depth = 0
+  var k = prev
+  while k >= 0:
+    let text = tokens[k].text
+    if text == ")" or text == "]":
+      inc depth
+    elif text == "(" or text == "[":
+      if depth == 0:
+        return false
+      dec depth
+    elif depth == 0 and text in [";", "{", "}"]:
+      return false
+    elif depth == 0 and text in declSpecs:
+      return true
+    dec k
+  false
+
+proc typedParams(tokens: seq[Tok], openAt, closeAt: int): seq[tuple[name: string, line: int]] =
+  ## Simple typed parameters. A nested declarator and a K&R name are skipped.
+  var depth = 0
+  var idents: seq[tuple[name: string, line: int]] = @[]
+  var typed = false
+  for k in openAt + 1 ..< closeAt:
+    if tokens[k].kind == tkPp:
+      continue
+    let text = tokens[k].text
+    if text == "(" or text == "[":
+      inc depth
+    elif text == ")" or text == "]":
+      if depth > 0: dec depth
+    elif depth == 0 and text == ",":
+      if typed and idents.len > 0 and not isKeyword(idents[^1].name):
+        result.add(idents[^1])
+      idents.setLen(0)
+      typed = false
+    elif depth == 0 and tokens[k].kind == tkIdent:
+      idents.add((text, tokens[k].line))
+      if isKeyword(text) or idents.len > 1:
+        typed = true
+    elif depth == 0 and text == "*":
+      typed = true
+  if typed and idents.len > 0 and not isKeyword(idents[^1].name):
+    result.add(idents[^1])
+
+type HideFrame = object
+  names: HashSet[string]
+  params: HashSet[string]
+  pp: seq[PpNames]
+  until: int
+
+proc hidesOuter(frames: seq[HideFrame], name: string): bool =
+  for k in 0 ..< frames.len - 1:
+    if name in frames[k].names or name in frames[k].params:
+      return true
+  false
+
+proc hidesHere(frames: seq[HideFrame], name: string): bool =
+  ## Current scope as well as an outer one. Parameters of this frame count.
+  if frames.len == 0:
+    return false
+  if name in frames[^1].names or name in frames[^1].params:
+    return true
+  hidesOuter(frames, name)
+
+proc citeHide(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 5.3. A declaration in an inner scope hides a name from an
+  ## outer scope of this file. A parameter is outer to the function body.
+  ## A for-init declarator has its own scope. A member, a tag, a declarator
+  ## in parentheses, a name from another file, and a K&R name in the `(...)`
+  ## stay not decided.
+  var frames: seq[HideFrame] = @[]
+  frames.add(HideFrame(names: initHashSet[string](), params: initHashSet[string](),
+    pp: @[], until: -1))
+  var pending = initHashSet[string]()
+  var knrOpen = false
+  var brace = 0
+  var paren = 0
+  var interiors: seq[int] = @[]
+  var enumAt: seq[int] = @[]
+  var i = 0
+  while i < tokens.len:
+    while frames.len > 1 and frames[^1].until >= 0 and i >= frames[^1].until:
+      frames.setLen(frames.len - 1)
+    if tokens[i].kind == tkPp:
+      let word = directiveWord(tokens[i].text)
+      if word in ["if", "ifdef", "ifndef", "else", "elif", "elifdef", "elifndef", "endif"]:
+        branchNames(frames[^1].pp, frames[^1].names, word)
+      inc i
+      continue
+    let text = tokens[i].text
+    if text == "{":
+      inc brace
+      if opensEnum(tokens, i):
+        enumAt.add(brace)
+        interiors.add(brace)
+      elif opensRecord(tokens, i):
+        interiors.add(brace)
+      else:
+        var params = initHashSet[string]()
+        let prev = prevSig(tokens, i - 1)
+        let fromParen = prev >= 0 and tokens[prev].text == ")"
+        var fnBody = knrOpen
+        if fromParen:
+          let open = matchParenBack(tokens, prev)
+          if open > 0 and tokens[open - 1].kind == tkIdent and
+              not isKeyword(tokens[open - 1].text):
+            fnBody = true
+        if fnBody:
+          params = pending
+          pending = initHashSet[string]()
+          knrOpen = false
+        frames.add(HideFrame(names: initHashSet[string](), params: params,
+          pp: @[], until: -1))
+    elif text == "}":
+      if enumAt.len > 0 and enumAt[^1] == brace:
+        enumAt.setLen(enumAt.len - 1)
+      if interiors.len > 0 and interiors[^1] == brace:
+        interiors.setLen(interiors.len - 1)
+      elif frames.len > 1 and frames[^1].until < 0:
+        frames.setLen(frames.len - 1)
+      if brace > 0:
+        dec brace
+    elif text == "(" or text == "[":
+      inc paren
+    elif text == ")" or text == "]":
+      if paren > 0:
+        dec paren
+    elif text == "for" and paren == 0 and not (interiors.len > 0 and brace >= interiors[^1]):
+      let stmtEnd = skipStmt(tokens, i, tokens.len)
+      let open = sig(tokens, i + 1, tokens.len)
+      if open < tokens.len and tokens[open].text == "(":
+        let close = matchDelim(tokens, open, "(", ")")
+        if close > open:
+          var depth = 0
+          var names = initHashSet[string]()
+          var k = open + 1
+          while k < close:
+            if tokens[k].kind == tkPp:
+              inc k
+              continue
+            let part = tokens[k].text
+            if part == "(" or part == "[":
+              inc depth
+            elif (part == ")" or part == "]") and depth > 0:
+              dec depth
+            elif depth == 0 and part == ";":
+              break
+            elif depth == 0 and tokens[k].kind == tkIdent and not isKeyword(part) and
+                (objectDecl(tokens, k) or laterDeclarator(tokens, k)):
+              if hidesHere(frames, part):
+                findings.add(path, tokens[k].line, "5.3",
+                  "identifier '" & part & "' hides an outer declaration", true)
+              names.incl(part)
+            inc k
+          if names.len > 0:
+            frames.add(HideFrame(names: names, params: initHashSet[string](),
+              pp: @[], until: stmtEnd))
+    elif paren == 0 and tokens[i].kind == tkIdent and not isKeyword(text) and
+        i + 1 < tokens.len and tokens[i + 1].text == "(" and
+        not (interiors.len > 0 and brace >= interiors[^1]):
+      let close = matchDelim(tokens, i + 1, "(", ")")
+      if close >= 0:
+        let tail = declaratorTail(tokens, close)
+        if hasSpecifier(tokens, i) or tail == "{" or tail == "knr":
+          if hidesOuter(frames, text):
+            findings.add(path, tokens[i].line, "5.3",
+              "identifier '" & text & "' hides an outer declaration", true)
+          frames[^1].names.incl(text)
+          if tail == "knr":
+            knrOpen = true
+            pending = initHashSet[string]()
+          elif tail == "{":
+            pending = initHashSet[string]()
+            for param in typedParams(tokens, i + 1, close):
+              if param.name in frames[^1].names or hidesOuter(frames, param.name):
+                findings.add(path, param.line, "5.3",
+                  "identifier '" & param.name & "' hides an outer declaration", true)
+              pending.incl(param.name)
+          else:
+            for param in typedParams(tokens, i + 1, close):
+              if param.name in frames[^1].names or hidesOuter(frames, param.name):
+                findings.add(path, param.line, "5.3",
+                  "identifier '" & param.name & "' hides an outer declaration", true)
+    elif paren == 0 and tokens[i].kind == tkIdent and not isKeyword(text) and
+        enumAt.len > 0 and brace == enumAt[^1]:
+      let prev = prevSig(tokens, i - 1)
+      if prev < 0 or tokens[prev].text in ["{", ",", "="]:
+        if hidesHere(frames, text):
+          findings.add(path, tokens[i].line, "5.3",
+            "identifier '" & text & "' hides an outer declaration", true)
+        frames[^1].names.incl(text)
+    elif paren == 0 and tokens[i].kind == tkIdent and not isKeyword(text) and
+        not (interiors.len > 0 and brace >= interiors[^1]) and
+        (objectDecl(tokens, i) or laterDeclarator(tokens, i)):
+      if knrOpen and brace == 0:
+        if hidesHere(frames, text):
+          findings.add(path, tokens[i].line, "5.3",
+            "identifier '" & text & "' hides an outer declaration", true)
+        pending.incl(text)
+      else:
+        if text in frames[^1].params or hidesOuter(frames, text):
+          findings.add(path, tokens[i].line, "5.3",
+            "identifier '" & text & "' hides an outer declaration", true)
+        frames[^1].names.incl(text)
+    inc i
+
+proc macroClash(macros: Table[string, string], name: string): string =
+  ## The macro this identifier is not distinct from, or "".
+  if name.len == 0 or isKeyword(name):
+    return ""
+  if name in macros:
+    return name
+  if name.len > 31:
+    let key = name[0 ..< 31]
+    for macroName in macros.keys:
+      if macroName != name and macroName.len > 31 and macroName[0 ..< 31] == key:
+        return macroName
+  ""
+
+proc citeMacroClash(findings: var seq[Finding], path: string, tokens: seq[Tok],
+                     macros: Table[string, string], at: int) =
+  let other = macroClash(macros, tokens[at].text)
+  if other.len == 0:
+    return
+  let text = if other == tokens[at].text:
+      "identifier '" & tokens[at].text & "' is also a macro"
+    else:
+      "identifier '" & tokens[at].text & "' shares its first 31 characters with a macro"
+  findings.add(path, tokens[at].line, "5.5", text, true)
+
+proc citeMacroName(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 5.5. An identifier declared in this file whose spelling,
+  ## or first 31 characters, matches a macro in this file. A macro from
+  ## another file, and a difference only in case, stay not decided.
+  var macros = initTable[string, string]()
+  for tok in tokens:
+    if tok.kind != tkPp:
+      continue
+    let name = defineName(tok.text)
+    if name.len > 0 and name notin macros:
+      macros[name] = name
+  if macros.len == 0:
+    return
+  var brace = 0
+  var paren = 0
+  var enumAt: seq[int] = @[]
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkPp:
+      inc i
+      continue
+    let text = tokens[i].text
+    if text == "(" or text == "[":
+      inc paren
+    elif text == ")" or text == "]":
+      if paren > 0:
+        dec paren
+    elif text == "{":
+      inc brace
+      if opensEnum(tokens, i):
+        enumAt.add(brace)
+    elif text == "}":
+      if enumAt.len > 0 and enumAt[^1] == brace:
+        enumAt.setLen(enumAt.len - 1)
+      if brace > 0:
+        dec brace
+    elif text in ["struct", "union", "enum"] and paren == 0:
+      let nameAt = sig(tokens, i + 1, tokens.len)
+      if nameAt < tokens.len and tokens[nameAt].kind == tkIdent and
+          not isKeyword(tokens[nameAt].text):
+        let after = sig(tokens, nameAt + 1, tokens.len)
+        if after < tokens.len and tokens[after].text in ["{", ";"]:
+          citeMacroClash(findings, path, tokens, macros, nameAt)
+    elif tokens[i].kind == tkIdent and not isKeyword(text):
+      var decl = objectDecl(tokens, i) or laterDeclarator(tokens, i)
+      if not decl and paren == 0 and i + 1 < tokens.len and tokens[i + 1].text == "(":
+        let close = matchDelim(tokens, i + 1, "(", ")")
+        if close >= 0:
+          let tail = declaratorTail(tokens, close)
+          decl = hasSpecifier(tokens, i) or tail == "{" or tail == "knr"
+      if not decl and paren == 0 and i + 1 < tokens.len and tokens[i + 1].text == ":":
+        let prev = prevSig(tokens, i - 1)
+        decl = prev < 0 or tokens[prev].text in [";", "{", "}"]
+      if not decl and enumAt.len > 0 and brace == enumAt[^1] and paren == 0:
+        let prev = prevSig(tokens, i - 1)
+        decl = prev < 0 or tokens[prev].text in ["{", ",", "="]
+      if decl:
+        citeMacroClash(findings, path, tokens, macros, i)
+    inc i
+
 proc citeRepeat(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 5.2. The same object name declared twice in one block.
   ## A parameter, a file-scope object, and a tag stay quiet.
@@ -5316,11 +6391,13 @@ proc citeEnvWrite(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
         held.del(text)
     inc i
 
-proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBody], tags: seq[TagRef]] =
+proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBody], tags: seq[TagRef], typedefs: seq[TypedefRef], objs: seq[ExtObj]] =
   resetNear()
   let tokens = lex(src)
   var findings: seq[Finding] = @[]
   citeHeaderGuard(findings, path, tokens)
+  citeDistinctMacros(findings, path, tokens)
+  citeIfOne(findings, path, tokens)
   citeConditionals(findings, path, tokens)
   citePrototypes(findings, path, tokens)
   citeCommas(findings, path, tokens)
@@ -5334,6 +6411,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeLexical(findings, path, src)
   citeInline(findings, path, tokens)
   citeBoolSwitch(findings, path, tokens)
+  citeBoolCtrl(findings, path, tokens)
   citeNest(findings, path, tokens)
   citeExternArray(findings, path, tokens)
   citeEnumDup(findings, path, tokens)
@@ -5352,13 +6430,19 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeConstCast(findings, path, tokens)
   citeLocaleStore(findings, path, tokens)
   citeArity(findings, path, tokens)
+  citeUsedReturn(findings, path, tokens)
   citeSelfAssign(findings, path, tokens)
   citeArrayBound(findings, path, tokens)
+  citeVla(findings, path, tokens)
   citeFnCast(findings, path, tokens)
+  citePtrInt(findings, path, tokens)
+  citeVoidArith(findings, path, tokens)
   citeNullConst(findings, path, tokens)
   citeStrWidth(findings, path, tokens)
   citeStrRoom(findings, path, tokens)
   citeRepeat(findings, path, tokens)
+  citeHide(findings, path, tokens)
+  citeMacroName(findings, path, tokens)
   citeTagAgain(findings, path, tokens)
   citeDisagree(findings, path, tokens)
   citeLateDecl(findings, path, tokens)
@@ -5515,7 +6599,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
         i = finish + 1
         continue
     inc i
-  (findings, funcs, tagRefs(path, tokens))
+  (findings, funcs, tagRefs(path, tokens), typedefRefs(path, tokens), extObjs(path, tokens))
 
 proc samePrefix*(funcs: seq[FuncBody]): seq[Finding] =
   ## MISRA C:2012 5.1. External function names that share their first 31
@@ -5536,6 +6620,105 @@ proc samePrefix*(funcs: seq[FuncBody]): seq[Finding] =
         result.add Finding(path: fn.path, line: fn.line, rule: "5.1",
           text: "external '" & fn.name & "' shares its first 31 characters",
           required: true)
+
+proc uniqueExternal*(funcs: seq[FuncBody], objs: seq[ExtObj]): seq[Finding] =
+  ## MISRA C:2012 5.8. External definitions whose names are not unique.
+  ## The first 31 characters are the name. A static function, an `extern`
+  ## declaration with no initializer, and tentative definitions of one object
+  ## in one file stay quiet. A declarator in parentheses stays not decided.
+  type Row = object
+    path: string
+    line: int
+    name: string
+    isFunc: bool
+    tentative: bool
+    live: bool
+  var group = initTable[string, seq[Row]]()
+  for fn in funcs:
+    if fn.external:
+      var key = fn.name
+      if key.len > 31:
+        key = key[0 ..< 31]
+      group.mgetOrPut(key, @[]).add(Row(path: fn.path, line: fn.line, name: fn.name,
+        isFunc: true, tentative: false, live: false))
+  for obj in objs:
+    if obj.internal:
+      continue
+    var key = obj.name
+    if key.len > 31:
+      key = key[0 ..< 31]
+    group.mgetOrPut(key, @[]).add(Row(path: obj.path, line: obj.line, name: obj.name,
+      isFunc: false, tentative: obj.tentative, live: obj.live))
+  for _, rows in group:
+    var names = initHashSet[string]()
+    var paths = initHashSet[string]()
+    var funcsN = 0
+    var defs = 0
+    var live = false
+    for row in rows:
+      names.incl(row.name)
+      paths.incl(row.path)
+      if row.isFunc:
+        inc funcsN
+      elif not row.tentative:
+        inc defs
+      if row.live:
+        live = true
+    let clash = names.len > 1 or paths.len > 1 or funcsN > 1 or
+      (funcsN > 0 and rows.len > funcsN) or (defs > 1 and live)
+    if clash:
+      for row in rows:
+        result.add Finding(path: row.path, line: row.line, rule: "5.8",
+          text: "external '" & row.name & "' is not unique", required: true)
+
+proc uniqueInternal*(funcs: seq[FuncBody], objs: seq[ExtObj]): seq[Finding] =
+  ## MISRA C:2012 5.9. Static file-scope definitions whose names are not unique.
+  ## The first 31 characters are the name. An external definition, a block-scope
+  ## static, and tentative definitions of one object in one file stay quiet.
+  type Row = object
+    path: string
+    line: int
+    name: string
+    isFunc: bool
+    tentative: bool
+    live: bool
+  var group = initTable[string, seq[Row]]()
+  for fn in funcs:
+    if not fn.external:
+      var key = fn.name
+      if key.len > 31:
+        key = key[0 ..< 31]
+      group.mgetOrPut(key, @[]).add(Row(path: fn.path, line: fn.line, name: fn.name,
+        isFunc: true, tentative: false, live: false))
+  for obj in objs:
+    if not obj.internal:
+      continue
+    var key = obj.name
+    if key.len > 31:
+      key = key[0 ..< 31]
+    group.mgetOrPut(key, @[]).add(Row(path: obj.path, line: obj.line, name: obj.name,
+      isFunc: false, tentative: obj.tentative, live: obj.live))
+  for _, rows in group:
+    var names = initHashSet[string]()
+    var paths = initHashSet[string]()
+    var funcsN = 0
+    var defs = 0
+    var live = false
+    for row in rows:
+      names.incl(row.name)
+      paths.incl(row.path)
+      if row.isFunc:
+        inc funcsN
+      elif not row.tentative:
+        inc defs
+      if row.live:
+        live = true
+    let clash = names.len > 1 or paths.len > 1 or funcsN > 1 or
+      (funcsN > 0 and rows.len > funcsN) or (defs > 1 and live)
+    if clash:
+      for row in rows:
+        result.add Finding(path: row.path, line: row.line, rule: "5.9",
+          text: "static '" & row.name & "' is not unique", required: false)
 
 proc dupDefs*(funcs: seq[FuncBody]): seq[Finding] =
   ## MISRA C:2012 8.6. An external function defined more than once

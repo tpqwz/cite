@@ -1,10 +1,10 @@
 # cite
 
-cite is a small checker for C. Point it at a file or a directory and it reports the MISRA C and CERT C guideline numbers a parse can see.
+cite reports the MISRA C and CERT C guideline numbers a C parse can see. It is aimed at both standards: every guideline it claims to know is checked, or named as not decided. Point it at a file or a directory.
 
 A quiet run means the checked rows were quiet. `cite --matrix` lists the rest. Silence is not a proof.
 
-This is alpha software, version 0.2.0-alpha.1. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+This is alpha software, version 0.2.0-alpha.2. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
 
 ## A citation
 

@@ -14,7 +14,7 @@ import check
 import lex
 import rules
 
-const citeVersion = "0.2.0-alpha.1"
+const citeVersion = "0.2.0-alpha.2"
 
 proc hasBuildPart(path: string): bool =
   for part in path.replace('\\', '/').split('/'):
@@ -450,8 +450,65 @@ void arrSize(int sizedA[4], int openA[], int *ptr) {
   (void)sizeof(localA);
   (void)sizeof(sizedA[0]);
 }
+void vlaUse(int n) {
+  int buf[n];
+  int grid[n][4];
+}
+void vlaStar(int a[*]);
+int answer(void) { return 1; }
+void nothing(void) {}
+void ignoreAnswer(void) {
+  int kept;
+  kept = answer();
+  answer();
+  (void)answer();
+  nothing();
+}
+void boolCtrl(int a, int b) {
+  int n;
+  if (a + b) {
+    n = 1;
+  }
+  if (a == b) {
+    n = 2;
+  }
+  while (a & 1) {
+    n = 0;
+  }
+  (void)n;
+  for (n = 1; n-- > 0;) {
+  }
+}
+void ptrInt(int n, int *p) {
+  int x;
+  int *q;
+  int m;
+  m = (int)p;
+  q = (int *)n;
+  q = (int *)&x;
+  q = (int *)0;
+  q = (int *)1;
+  m = (int)&x;
+  (void)m;
+  (void)q;
+}
+void voidArith(int n, void *vp) {
+  int m;
+  void *q;
+  q = (void *)n;
+  q = (void *)1;
+  m = (int)vp;
+  (void)m;
+  (void)q;
+}
 int sameDef(void) { return 0; }
 int sameDef(void) { return 1; }
+int realObj = 1;
+int realObj = 2;
+static int STATIC_OBJECT_NAMES_ARE_UNIQUE_AAA(void) { return 0; }
+static int STATIC_OBJECT_NAMES_ARE_UNIQUE_BBB(void) { return 1; }
+static int hiddenObj = 1;
+static int hiddenObj = 2;
 void wakeBare(void) {
   cnd_wait(0, 0);
 }
@@ -784,6 +841,33 @@ int shiftOk = hexWide << 1;
 #define GLUE(x) #x ## y
 #define BOTH(x) #x x
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MACRO_NAMES_MUST_STAY_DISTINCT_AAA 1
+#define MACRO_NAMES_MUST_STAY_DISTINCT_BBB 2
+int hideFile;
+void hides(int hideParam) {
+  int hideParam;
+  int hideFile;
+  {
+    int hideFile;
+  }
+  for (int hideFile = 0; hideFile < 1; hideFile = hideFile + 1) {
+  }
+}
+#define MACRO_NAME_CLASH 1
+int MACRO_NAME_CLASH;
+#define IDENT_DISTINCT_FROM_MACRO_NAME_AAA 1
+int IDENT_DISTINCT_FROM_MACRO_NAME_BBB;
+#define FN_CLASH 1
+void FN_CLASH(void);
+#define TAG_CLASH 1
+struct TAG_CLASH {
+  int n;
+};
+struct TAG_CLASH tagClashUse;
+typedef int SameType;
+typedef int SameType;
+typedef int TYPEDEF_NAMES_MUST_BE_DISTINCT_AAA;
+typedef int TYPEDEF_NAMES_MUST_BE_DISTINCT_BBB;
 #define SEMI(x) foo(x);
 #define NOSEMI(x) foo(x)
 #not a directive
@@ -923,6 +1007,9 @@ const char *octOk = "\123";
 // has /*
 // spliced \
 int spliceSink;
+#if 2
+#elif 3
+#endif
 #include "later.h"
 #if 0
 """
@@ -952,16 +1039,16 @@ int y;
 int kept;
 """
   const expect = [
-    ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 1), ("5.7", 2), ("6.1", 2), ("6.2", 1),
+    ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 1), ("5.3", 4), ("5.4", 2), ("5.5", 4), ("5.6", 4), ("5.7", 2), ("5.8", 6), ("5.9", 4), ("6.1", 2), ("6.2", 1),
     ("7.1", 1), ("7.2", 1), ("7.3", 1), ("7.4", 2),
-    ("8.1", 1), ("8.2", 3), ("8.3", 2), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("9.5", 1), ("11.1", 2), ("11.8", 2), ("11.9", 14), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3),
+    ("8.1", 1), ("8.2", 3), ("8.3", 2), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("9.5", 1), ("11.1", 2), ("11.4", 4), ("11.6", 3), ("11.8", 2), ("11.9", 15), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3), ("14.4", 6),
     ("15.1", 6), ("15.2", 3), ("15.3", 2), ("15.4", 1),
     ("15.5", 3), ("15.6", 3), ("15.7", 2), ("16.2", 1), ("16.3", 6), ("16.4", 1), ("16.5", 1),
-    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 2), ("19.2", 1),
+    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.7", 2), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 2), ("18.8", 3), ("19.2", 1),
     ("20.1", 1), ("20.2", 1), ("20.3", 1), ("20.4", 1), ("20.5", 2), ("20.7", 2),
     ("20.10", 4), ("20.11", 1),
     ("20.12", 1), ("20.13", 1),
-    ("20.14", 1), ("21.1", 2), ("21.3", 4), ("21.4", 1), ("21.5", 1), ("21.6", 17),
+    ("20.14", 1), ("20.8", 2), ("21.1", 2), ("21.3", 4), ("21.4", 1), ("21.5", 1), ("21.6", 17),
     ("21.7", 1), ("21.8", 9), ("21.9", 1), ("21.10", 1),
     ("21.11", 1), ("21.12", 1), ("21.19", 1), ("21.20", 1), ("22.2", 1), ("22.5", 2), ("22.6", 1),
     ("CON36-C", 1), ("DCL16-C", 1), ("DCL31-C", 1), ("DCL37-C", 2), ("DCL38-C", 2), ("DCL40-C", 2), ("DCL41-C", 1), ("ENV30-C", 1), ("ENV33-C", 1), ("ENV34-C", 1),
@@ -985,6 +1072,12 @@ int kept;
     tally.inc(item.rule)
   for item in samePrefix(ran.funcs):
     tally.inc(item.rule)
+  for item in dupTypedefs(ran.typedefs):
+    tally.inc(item.rule)
+  for item in uniqueExternal(ran.funcs, ran.objs):
+    tally.inc(item.rule)
+  for item in uniqueInternal(ran.funcs, ran.objs):
+    tally.inc(item.rule)
   for item in check("open.h", openHdr).findings:
     tally.inc(item.rule)
   for item in check("late.h", lateHdr).findings:
@@ -993,7 +1086,9 @@ int kept;
     let clean = check(quiet[0], quiet[1])
     if clean.findings.len != 0 or recursive(clean.funcs).len != 0 or
         unusedTags(clean.tags).len != 0 or dupDefs(clean.funcs).len != 0 or
-        samePrefix(clean.funcs).len != 0:
+        samePrefix(clean.funcs).len != 0 or dupTypedefs(clean.typedefs).len != 0 or
+        uniqueExternal(clean.funcs, clean.objs).len != 0 or
+        uniqueInternal(clean.funcs, clean.objs).len != 0:
       var shown = quiet[0]
       if clean.findings.len != 0:
         shown = shown & " " & clean.findings[0].rule
@@ -1045,6 +1140,55 @@ int kept;
     check("b.c", "int other(void) { return 1; }\n").funcs)
   if oneDef.len != 0:
     quit("self-test cited a function that is defined once", 1)
+  let again = dupTypedefs(
+    check("a.c", "typedef int Shared;\n").typedefs &
+    check("b.c", "typedef int Shared;\n").typedefs)
+  if again.len != 2:
+    quit("self-test missed a typedef name used in two files", 1)
+  let onceTd = dupTypedefs(
+    check("a.c", "typedef int Only;\n").typedefs &
+    check("b.c", "typedef int Other;\n").typedefs)
+  if onceTd.len != 0:
+    quit("self-test cited a typedef that is unique", 1)
+  let arms = dupTypedefs(check("t.c", """
+#if 0
+typedef int Hide;
+#else
+typedef int Hide;
+#endif
+""").typedefs)
+  if arms.len != 0:
+    quit("self-test cited a typedef split by #else", 1)
+  let sharedObj = uniqueExternal(
+    check("a.c", "int sharedObj;\n").funcs & check("b.c", "int sharedObj;\n").funcs,
+    check("a.c", "int sharedObj;\n").objs & check("b.c", "int sharedObj;\n").objs)
+  if sharedObj.len != 2:
+    quit("self-test missed an external object defined in two files", 1)
+  let tent = uniqueExternal(
+    check("one.c", "int onceObj;\nint onceObj;\n").funcs,
+    check("one.c", "int onceObj;\nint onceObj;\n").objs)
+  if tent.len != 0:
+    quit("self-test cited two tentative definitions in one file", 1)
+  let kept = uniqueExternal(
+    check("a.c", "int onlyObj;\n").funcs & check("b.c", "static int onlyObj;\n").funcs,
+    check("a.c", "int onlyObj;\n").objs & check("b.c", "static int onlyObj;\n").objs)
+  if kept.len != 0:
+    quit("self-test cited a static object as external", 1)
+  let sharedStatic = uniqueInternal(
+    check("a.c", "static int localName;\n").funcs & check("b.c", "static int localName;\n").funcs,
+    check("a.c", "static int localName;\n").objs & check("b.c", "static int localName;\n").objs)
+  if sharedStatic.len != 2:
+    quit("self-test missed a static name used in two files", 1)
+  let tentStatic = uniqueInternal(
+    check("one.c", "static int onceLocal;\nstatic int onceLocal;\n").funcs,
+    check("one.c", "static int onceLocal;\nstatic int onceLocal;\n").objs)
+  if tentStatic.len != 0:
+    quit("self-test cited two tentative static definitions in one file", 1)
+  let notInternal = uniqueInternal(
+    check("a.c", "int extOnly;\n").funcs & check("b.c", "int extOnly;\n").funcs,
+    check("a.c", "int extOnly;\n").objs & check("b.c", "int extOnly;\n").objs)
+  if notInternal.len != 0:
+    quit("self-test cited an external object as static", 1)
   let spaced = check("spaced.sc", """
 int spaced(int n):
     int oct = 012
@@ -1239,6 +1383,8 @@ proc main() =
   var findings: seq[Finding] = @[]
   var funcs: seq[FuncBody] = @[]
   var tags: seq[TagRef] = @[]
+  var typedefs: seq[TypedefRef] = @[]
+  var objs: seq[ExtObj] = @[]
   var sources = initTable[string, string]()
   var near = initCountTable[string]()
   var count = 0
@@ -1254,6 +1400,8 @@ proc main() =
       findings.add(ran.findings)
       funcs.add(ran.funcs)
       tags.add(ran.tags)
+      typedefs.add(ran.typedefs)
+      objs.add(ran.objs)
       for id, n in nearMiss:
         near.inc(id, n)
       if diffEmit and path.endsWith(".sc"):
@@ -1271,6 +1419,9 @@ proc main() =
   findings.add(unusedTags(tags))
   findings.add(dupDefs(funcs))
   findings.add(samePrefix(funcs))
+  findings.add(dupTypedefs(typedefs))
+  findings.add(uniqueExternal(funcs, objs))
+  findings.add(uniqueInternal(funcs, objs))
   var required: seq[Finding] = @[]
   var advice: seq[Finding] = @[]
   for item in findings:
