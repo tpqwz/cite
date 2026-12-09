@@ -1,10 +1,96 @@
 # cite
 
-cite reports the MISRA C and CERT C guideline numbers a C parse can see. It is aimed at both standards: every guideline it claims to know is checked, or named as not decided. Point it at a file or a directory.
+cite is a free, local checker for C and for spaced C. You point it at a file or a directory. It reads the source and prints the MISRA C and CERT C rule numbers that text can show, each with a file, a line, and a short note.
 
-A quiet run means the checked rows were quiet. `cite --matrix` lists the rest. Silence is not a proof.
+Spaced C is the form offside uses in `.sc` files. A trailing colon and an indent stand where ordinary C has braces, and a newline stands where ordinary C has a semicolon. Cite puts the braces and semicolons back in memory, then checks that text. The line numbers stay the lines you wrote.
+
+Every rule cite claims to know is either checked, or named as not decided. A quiet run means the checked rules were quiet. `cite --matrix` lists the rest. Silence is not a proof.
 
 This is alpha software, version 0.2.0-alpha.3. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+
+## What it can do now
+
+Cite can judge the rules that are visible in the source itself.
+
+It can see the shape of the program: a missing final `else`, a `switch` with no `default`, a function that should return a value and does not, a call that throws a result away, two functions or objects that share one external name, a cast that drops `const`, a shift by a literal that cannot fit, an octal constant, a header with no include guard. CERT rules of the same kind are cited too, including a `printf` whose format is not a string literal, `atoi`, `rand`, and a use of a pointer after `free` on the same straight line.
+
+It can see a slice of a harder rule and say so. A division by the literal `0` is cited. A division by some other expression stays on the matrix, because the value is not known. The same split is used for a null pointer written as `0` on one straight line, a repeated name, and a cast whose types are written in the file.
+
+It can read spaced C and ordinary C in one run. A `.c` or `.h` file is left as it is. A `.sc` file is restored first, and a finding still points at the spaced line.
+
+It can show its own limit. `cite --matrix` prints every rule that was not fully judged. A partial rule appears there as well, next to the part that was checked.
+
+## What it is for
+
+The first program this is aimed at is the offside converter, both the ordinary C that implements it and the spaced C it reads and writes. The same binary runs on any other C tree.
+
+The benefit for someone writing C is a citation at the line, with a rule number, before a commercial checker or an audit. You can fix the ones the source already shows, and you can see which rules were not in the run.
+
+The benefit for someone writing spaced C is the same report on the file they edit. Cite does not ask you to check a generated `.c` file and then guess which spaced line it came from. The restoration is only in memory. `--witness` prints the surrounding lines. `--map` can print the spaced line that corresponds to a host line. `--diff-emit` compares that restoration with `offside emit`, so the two programs can be kept in step. That comparison is not a guideline.
+
+The benefit of the matrix is that a clean log cannot be mistaken for full MISRA C or full CERT C. The rules that need a value, another file that was not passed, or a model of memory stay listed.
+
+```mermaid
+flowchart TD
+  edit["Edit a .c file or a .sc file"]
+  run["Run cite on that tree"]
+  hit{"Any citation?"}
+  fix["Change the cited line"]
+  quiet["Checked rules were quiet"]
+  matrix["Read cite --matrix for the rules not judged"]
+  edit --> run --> hit
+  hit -->|yes| fix --> run
+  hit -->|no| quiet --> matrix
+```
+
+Ordinary C and spaced C take the same path. The difference is only where the line number points.
+
+```mermaid
+flowchart LR
+  host["host .c or .h"]
+  spaced["spaced .sc"]
+  walk["one walk of the tokens"]
+  cite["citation: file, line, rule number"]
+  host --> walk
+  spaced --> restore["braces restored in memory, spaced lines kept"]
+  restore --> walk
+  walk --> cite
+```
+
+## How a run works
+
+1. Read each file. For spaced C, restore braces and semicolons and keep the original line numbers.
+2. Walk the tokens: names, calls, casts, switches, loops, macros, and the files named on the command line.
+3. When a pattern matches a rule the walk can see, print a citation. Required MISRA rows and CERT rows are on by default, and the process exits 1 when any of them appear. Advisory MISRA rows print with `--advisory`.
+4. When the rule needs a value, a whole program, or a name this run cannot see, do not invent a finding. Leave the rule on the matrix. If the walk saw the shape and still could not decide, count it as a near miss.
+
+Each checked rule has a counted case in `cite --self-test`. A new rule is added only when that test can fire it.
+
+```mermaid
+flowchart TD
+  rule["A MISRA or CERT rule cite knows"]
+  see{"What can this source show?"}
+  full["Print a citation"]
+  slice["Print the visible slice"]
+  rest["Keep the rest on the matrix"]
+  named["Name the rule on the matrix and print nothing"]
+  near["Count a near miss when the shape was seen and still not decided"]
+  rule --> see
+  see -->|the whole rule| full
+  see -->|only a slice| slice --> rest
+  see -->|a value, another file, or memory| named
+  see -->|the shape, but not a decision| near
+```
+
+## What is planned
+
+The aim is one checker that can be aimed at full MISRA C and full CERT C, still free and still local, still honest about what it did not judge.
+
+The plan is to keep deciding the rules a parse can see, one at a time. The list that remains should shrink to the rules that truly need values, linkage, or a model of memory: overflow, a null that is not written as `0`, a use after `free` that is not on one straight line, argument types, and bounds.
+
+That later model is the kind of work already sold by commercial checkers, and done in part by Frama-C, Infer, and GCC's analyzer. Cite does not ship those programs and does not call them. When a slice of such a rule can be seen in the source, it becomes a row here. The rest stays named.
+
+MISRA wording is paid, so cite prints the number. CERT text is public, so CERT rows can carry a short paraphrase of our own.
 
 ## A citation
 
@@ -61,7 +147,7 @@ build/cite --matrix
 build/cite --advisory path/to/src
 ```
 
-A `.sc` file is spaced C, the dialect offside reads. A trailing colon and an indent stand where host C has braces, and a newline stands where host C has a semicolon. Cite restores those before it checks, and the line numbers stay the spaced lines. Host `.c` and `.h` are unchanged.
+Host `.c` and `.h` are unchanged. A `.sc` file is restored as described above, and the line numbers stay the spaced lines.
 
 ```sh
 build/cite --witness path/to/src
@@ -69,7 +155,7 @@ build/cite --diff-emit path/to/file.sc
 build/cite --map file.map path/to/emitted.c
 ```
 
-`--witness` prints the brace-bounded fragment around each citation. `--diff-emit` compares cite's restoration with `offside emit`. That comparison is not a guideline. `--map` reads offside's `host-line spaced-line` pairs and prints the spaced line. A run also prints `near ID count` when a partial row saw the case it does not decide.
+A run also prints `near ID count` when a partial row saw the case it does not decide.
 
 ## The matrix
 
