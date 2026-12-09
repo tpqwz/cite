@@ -6,13 +6,15 @@
 
 import std/algorithm
 import std/os
+import std/osproc
 import std/sets
 import std/strutils
 import std/tables
 import check
+import lex
 import rules
 
-const citeVersion = "0.1.0-alpha.2"
+const citeVersion = "0.2.0-alpha.1"
 
 proc hasBuildPart(path: string): bool =
   for part in path.replace('\\', '/').split('/'):
@@ -23,7 +25,7 @@ proc hasBuildPart(path: string): bool =
 proc filesOf(root: string): seq[string] =
   if fileExists(root):
     let ext = root.splitFile.ext
-    if ext in [".c", ".h"] and not hasBuildPart(root):
+    if ext in [".c", ".h", ".sc"] and not hasBuildPart(root):
       return @[root]
     return
   if not dirExists(root):
@@ -31,7 +33,7 @@ proc filesOf(root: string): seq[string] =
     return
   for path in walkDirRec(root):
     let ext = path.splitFile.ext
-    if ext in [".c", ".h"] and not hasBuildPart(path):
+    if ext in [".c", ".h", ".sc"] and not hasBuildPart(path):
       result.add(path)
   result.sort()
 
@@ -98,6 +100,98 @@ proc printMatrix() =
   for row in undecided():
     let family = if row[0].len > 0 and row[0][0] in {'0' .. '9'}: "MISRA" else: "CERT"
     echo "  " & family & " " & row[0] & "  " & row[1]
+
+proc witnessOf(src: string, line: int): string =
+  ## The smallest brace-bounded fragment that covers the line.
+  let lines = src.splitLines()
+  if line < 1 or line > lines.len:
+    return ""
+  var depth = 0
+  var starts: seq[int] = @[]
+  var bestL = line - 1
+  var bestR = line - 1
+  var best = high(int)
+  var found = false
+  for i, row in lines:
+    for ch in row:
+      if ch == '{':
+        inc depth
+        starts.add(i)
+      elif ch == '}' and depth > 0 and starts.len > 0:
+        let opened = starts[^1]
+        starts.setLen(starts.len - 1)
+        dec depth
+        if opened <= line - 1 and line - 1 <= i and i - opened < best:
+          best = i - opened
+          bestL = opened
+          bestR = i
+          found = true
+  if not found:
+    return lines[line - 1]
+  lines[bestL .. bestR].join("\n")
+
+proc stripLineDir(src: string): string =
+  var kept: seq[string] = @[]
+  for line in src.splitLines():
+    let trimmed = line.strip()
+    if trimmed.startsWith("#line") or trimmed.startsWith("# line"):
+      continue
+    kept.add(line)
+  kept.join("\n")
+
+proc tokensOf(src: string): seq[Tok] =
+  let body = if looksSpaced(src): restoreSpaced(src) else: src
+  lex(body)
+
+proc diffTexts*(spacedSrc, emitted: string): seq[string] =
+  ## Token differences between cite's restored spaced C and an offside emit.
+  ## This is not a guideline.
+  let host = stripLineDir(emitted)
+  let a = tokensOf(spacedSrc)
+  let b = tokensOf(host)
+  let n = min(a.len, b.len)
+  var i = 0
+  while i < n:
+    if a[i].text != b[i].text:
+      result.add($a[i].line & ": cite '" & a[i].text & "' offside '" & b[i].text & "'")
+      if result.len >= 20:
+        return
+    inc i
+  if a.len != b.len and result.len < 20:
+    result.add("cite has " & $a.len & " tokens, offside has " & $b.len)
+
+proc offsideBin(): string =
+  ## Prefer the offside built beside this checkout. A PATH binary can be
+  ## something else.
+  let env = getEnv("OFFSIDE")
+  if env.len > 0 and fileExists(env):
+    return env
+  var dir = getCurrentDir()
+  for _ in 0 .. 4:
+    for cand in [dir / "c" / "build" / "offside", dir / ".." / "c" / "build" / "offside"]:
+      if fileExists(cand):
+        return cand
+    let parent = dir.parentDir()
+    if parent == dir:
+      break
+    dir = parent
+  let found = findExe("offside")
+  if found.len > 0:
+    return found
+  ""
+
+proc loadMap(path: string): Table[int, int] =
+  ## offside `--map` lines are `host-line spaced-line`.
+  result = initTable[int, int]()
+  if path.len == 0 or not fileExists(path):
+    return
+  for line in readFile(path).splitLines():
+    let parts = line.splitWhitespace()
+    if parts.len >= 2:
+      try:
+        result[parseInt(parts[0])] = parseInt(parts[1])
+      except ValueError:
+        discard
 
 proc selfTest() =
   let src = """
@@ -321,6 +415,15 @@ struct Fixed {
   int n;
   char data[4];
 };
+struct BadOrder {
+  char early[];
+  int n;
+};
+struct OnlyFlex {
+  char alone[];
+};
+struct BadOrder badOrder;
+struct OnlyFlex onlyFlex;
 typedef enum Color {
   RED = 1,
   BLUE = 2
@@ -518,6 +621,100 @@ void callArity(void) {
   takesNone();
   takesNone(1);
   takesVar(1, 2);
+}
+void selfSet(void) {
+  int a;
+  a = 1;
+  a = a;
+}
+void selfKept(void) {
+  int a;
+  a = 1;
+  a = a + 1;
+}
+int desigOpen[] = { [0] = 1 };
+int desigSized[2] = { [0] = 1 };
+void nullPtr(void) {
+  int *p;
+  p = NULL;
+  p = nullptr;
+  if (p == NULL) {
+    p = 0;
+  }
+}
+void nullInt(void) {
+  int n;
+  n = 0;
+  if (n == 0) {
+    n = 1;
+  }
+}
+char *nullCast(void) {
+  return (char *)0;
+}
+void fnPtr(void) {
+  void (*fp)(void);
+  fp = (void (*)(void))0;
+  (void)fp;
+}
+int fnTarget(void) {
+  return 0;
+}
+void fnObj(void) {
+  void *p;
+  p = (void *)fnTarget;
+}
+void fnSize(void) {
+  int n;
+  n = (int)sizeof(void (*)(void));
+}
+void wideLit(void) {
+  int n;
+  n = strlen(L"hi");
+  n = wcslen("hi");
+  n = strlen("hi");
+  n = wcslen(L"hi");
+}
+void tinyCopy(char *name) {
+  char buf[4];
+  char wide[8];
+  strcpy(buf, "hello");
+  strcpy(wide, "hi");
+  strcpy(buf, name);
+}
+void again(void) {
+  int x;
+  int x;
+  x = 1;
+}
+void lateDecl(void) {
+  n = 1;
+  int n;
+  n = 2;
+}
+void clash(int a);
+void clash(int a, int b);
+void clashOk(int a);
+void clashOk(int b) {
+  (void)b;
+}
+struct Dup {
+  int n;
+};
+struct Dup {
+  int n;
+};
+struct Dup dupUse;
+void envWrite(void) {
+  const char *p;
+  p = getenv("A");
+  p[0] = 'x';
+}
+void envKeptRead(void) {
+  const char *p;
+  char c;
+  p = getenv("A");
+  c = p[0];
 }
 struct Bits {
   unsigned ok : 1;
@@ -755,25 +952,28 @@ int y;
 int kept;
 """
   const expect = [
-    ("2.1", 13), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("6.1", 2), ("6.2", 1),
+    ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 1), ("5.7", 2), ("6.1", 2), ("6.2", 1),
     ("7.1", 1), ("7.2", 1), ("7.3", 1), ("7.4", 2),
-    ("8.1", 1), ("8.2", 3), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("11.8", 2), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3),
+    ("8.1", 1), ("8.2", 3), ("8.3", 2), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("9.5", 1), ("11.1", 2), ("11.8", 2), ("11.9", 14), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3),
     ("15.1", 6), ("15.2", 3), ("15.3", 2), ("15.4", 1),
     ("15.5", 3), ("15.6", 3), ("15.7", 2), ("16.2", 1), ("16.3", 6), ("16.4", 1), ("16.5", 1),
-    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 1), ("19.2", 1),
+    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 2), ("19.2", 1),
     ("20.1", 1), ("20.2", 1), ("20.3", 1), ("20.4", 1), ("20.5", 2), ("20.7", 2),
     ("20.10", 4), ("20.11", 1),
     ("20.12", 1), ("20.13", 1),
     ("20.14", 1), ("21.1", 2), ("21.3", 4), ("21.4", 1), ("21.5", 1), ("21.6", 17),
-    ("21.7", 1), ("21.8", 7), ("21.9", 1), ("21.10", 1),
+    ("21.7", 1), ("21.8", 9), ("21.9", 1), ("21.10", 1),
     ("21.11", 1), ("21.12", 1), ("21.19", 1), ("21.20", 1), ("22.2", 1), ("22.5", 2), ("22.6", 1),
-    ("CON36-C", 1), ("DCL16-C", 1), ("DCL37-C", 2), ("DCL41-C", 1), ("ENV33-C", 1), ("ENV34-C", 1),
+    ("CON36-C", 1), ("DCL16-C", 1), ("DCL31-C", 1), ("DCL37-C", 2), ("DCL38-C", 2), ("DCL40-C", 2), ("DCL41-C", 1), ("ENV30-C", 1), ("ENV33-C", 1), ("ENV34-C", 1),
     ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 1), ("EXP34-C", 1), ("EXP37-C", 2), ("FIO30-C", 2), ("FIO34-C", 2), ("FIO46-C", 1), ("FLP30-C", 1), ("INT33-C", 2), ("INT34-C", 2),
     ("MEM30-C", 1), ("MEM34-C", 1),
     ("MSC17-C", 2), ("MSC24-C", 4),
-    ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1),
+    ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("STR31-C", 1), ("STR38-C", 2),
   ]
   let ran = check("sample.c", src)
+  if "INT33-C" notin nearMiss or nearMiss["INT33-C"] == 0 or
+      "STR31-C" notin nearMiss or nearMiss["STR31-C"] == 0:
+    quit("self-test missed a near miss", 1)
   var tally = initCountTable[string]()
   for item in ran.findings:
     tally.inc(item.rule)
@@ -845,17 +1045,169 @@ int kept;
     check("b.c", "int other(void) { return 1; }\n").funcs)
   if oneDef.len != 0:
     quit("self-test cited a function that is defined once", 1)
+  let spaced = check("spaced.sc", """
+int spaced(int n):
+    int oct = 012
+    if (n):
+        return
+    else:
+        return 0
+void spacedSwitch(int n):
+    switch (n):
+        case 1:
+            break
+        default:
+            break
+struct Sp:
+    int x
+    int y
+struct Sp spacedUse
+""")
+  var sawOctal = false
+  var sawBare = false
+  for finding in spaced.findings:
+    if finding.rule == "7.1":
+      sawOctal = true
+    elif finding.rule == "17.4":
+      sawBare = true
+    elif finding.rule in ["15.6", "16.2", "8.2"]:
+      quit("self-test misread spaced C as " & finding.rule, 1)
+  if not sawOctal or not sawBare:
+    quit("self-test missed a spaced C citation", 1)
+  if unusedTags(spaced.tags).len != 0:
+    quit("self-test cited a spaced tag that is used", 1)
+  let branched = check("branch.c", """
+void same(void) {
+  int z;
+#if 1
+  z = 1;
+#endif
+  int z;
+  z = 2;
+}
+void sides(void) {
+#if 0
+  int x;
+#else
+  int x;
+#endif
+}
+""")
+  var repeats = 0
+  for finding in branched.findings:
+    if finding.rule == "5.2":
+      inc repeats
+  if repeats != 1:
+    quit("self-test expected one repeated name across a directive, got " & $repeats, 1)
+  let piece = witnessOf("void f(void) {\n  int oct = 012;\n}\n", 2)
+  if "012" notin piece or "{" notin piece:
+    quit("self-test witness missed the citation", 1)
+  let same = diffTexts("int main(void):\n    return 0\n", "int main(void) {\n    return 0;\n}\n")
+  if same.len != 0:
+    quit("self-test differed from its own restore: " & same[0], 1)
+  let other = diffTexts("int main(void):\n    return 0\n", "int main(void) {\n    return 1;\n}\n")
+  if other.len == 0:
+    quit("self-test missed an offside disagreement", 1)
+  let continued = diffTexts(
+    "void f(void):\n    if (a\n        || b):\n        return 1\n    return 0\n",
+    "void f(void) {\n    if (a\n        || b) {\n        return 1;\n    }\n    return 0;\n}\n")
+  if continued.len != 0:
+    quit("self-test continued header differed: " & continued[0], 1)
+  let tern = diffTexts(
+    "void g(void):\n    int x = a\n        ? b\n        : c\n",
+    "void g(void) {\n    int x = a\n        ? b\n        : c;\n}\n")
+  if tern.len != 0:
+    quit("self-test ternary colon differed: " & tern[0], 1)
+  let label = diffTexts(
+    "void h(void):\n    name\n    :\n        return 1\n",
+    "void h(void) {\n    name\n    :\n        return 1;\n}\n")
+  if label.len != 0:
+    quit("self-test label colon differed: " & label[0], 1)
+  let deadArm = diffTexts(
+    "#if 0\nvoid dead(void):\n    return 1\n#else\nvoid live(void):\n    return 2\n#endif\n",
+    "#if 0\nvoid dead(void):\n    return 1\n#else\nvoid live(void) {\n    return 2;\n}\n#endif\n")
+  if deadArm.len != 0:
+    quit("self-test dead arm differed: " & deadArm[0], 1)
+  let attrTail = diffTexts(
+    "struct Pair:\n    int value\n\n[[nodiscard]]\nint id(void):\n    return 1\n",
+    "struct Pair {\n    int value\n} [[nodiscard]];\nint id(void) {\n    return 1;\n}\n")
+  if attrTail.len != 0:
+    quit("self-test attribute tail differed: " & attrTail[0], 1)
+  let attrMid = diffTexts(
+    "struct S:\n    int x\n    [[deprecated]]\n    int y\n\nint f(void):\n    return 0\n",
+    "struct S {\n    int x\n    [[deprecated]]\n    int y;\n};\n\nint f(void) {\n    return 0;\n}\n")
+  if attrMid.len != 0:
+    quit("self-test attribute between members differed: " & attrMid[0], 1)
+  let fall = diffTexts(
+    "void f(void):\n    int x = 1\n    [[fallthrough]]\n    return x\n",
+    "void f(void) {\n    int x = 1;\n    [[fallthrough]];\n    return x;\n}\n")
+  if fall.len != 0:
+    quit("self-test fallthrough differed: " & fall[0], 1)
+  let heldIf = diffTexts(
+    "void oom(int ctx):\n    int rc = 0\n    #ifdef KEEP\n    if (ctx == 0)\n    #endif\n        rc = 1\n    return rc\n",
+    "void oom(int ctx) {\n    int rc = 0;\n    #ifdef KEEP\n    if (ctx == 0)\n    #endif\n        rc = 1;\n    return rc;\n}\n")
+  if heldIf.len != 0:
+    quit("self-test if across endif differed: " & heldIf[0], 1)
+  let heldComma = diffTexts(
+    "const char *mode(void):\n    static const char * const name[] = {\n        \"memory\"\n        #ifndef OMIT_WAL\n        , \"wal\"\n        #endif\n    }\n    return name[0]\n",
+    "const char *mode(void) {\n    static const char * const name[] = {\n        \"memory\"\n        #ifndef OMIT_WAL\n        , \"wal\",\n        #endif\n    };\n    return name[0];\n}\n")
+  if heldComma.len != 0:
+    quit("self-test comma across endif differed: " & heldComma[0], 1)
+  let heldOr = diffTexts(
+    "int flags(void):\n    int f = 1\n    #ifdef EXTRA\n        | 2\n    #endif\n        ;\n    return f\n",
+    "int flags(void) {\n    int f = 1\n    #ifdef EXTRA\n        | 2\n    #endif\n        ;\n    return f;\n}\n")
+  if heldOr.len != 0:
+    quit("self-test operator across endif differed: " & heldOr[0], 1)
+  let designator = diffTexts(
+    "void f(void):\n    struct Point p = {\n        .x = 3\n        .y = 4\n    }\n    int designated[] = {\n        [0] = 1\n        [2] = 9\n    }\n",
+    "void f(void) {\n    struct Point p = {\n        .x = 3,\n        .y = 4,\n    };\n    int designated[] = {\n        [0] = 1,\n        [2] = 9,\n    };\n}\n")
+  if designator.len != 0:
+    quit("self-test designator differed: " & designator[0], 1)
+  let doWhile = diffTexts(
+    "void nested(void):\n    int i = 0\n    do:\n        i++\n    while (i < 2):\n    return i\n",
+    "void nested(void) {\n    int i = 0;\n    do {\n        i++;\n    } while (i < 2);\n    return i;\n}\n")
+  if doWhile.len != 0:
+    quit("self-test do-while differed: " & doWhile[0], 1)
+  let knr = diffTexts(
+    "int legacy(a, b)\n    int a\n    int b\n:\n    return a + b\n",
+    "int legacy(a, b)\n    int a;\n    int b;\n{\n    return a + b;\n}\n")
+  if knr.len != 0:
+    quit("self-test K&R definition differed: " & knr[0], 1)
+  let splitDecl = diffTexts(
+    "static inline int\ntwice(int x):\n    return x << 1\nint\nwide(int a,\n    int b):\n    return a - b\n",
+    "static inline int\ntwice(int x) {\n    return x << 1;\n}\nint\nwide(int a,\n    int b) {\n    return a - b;\n}\n")
+  if splitDecl.len != 0:
+    quit("self-test split declarator differed: " & splitDecl[0], 1)
+  let macroCont = diffTexts(
+    "#define ADD(a, b) \\\n    ((a) + (b))\nvoid f(void):\n    return ADD(1, 2)\n",
+    "#define ADD(a, b) \\\n    ((a) + (b))\nvoid f(void) {\n    return ADD(1, 2);\n}\n")
+  if macroCont.len != 0:
+    quit("self-test macro continuation differed: " & macroCont[0], 1)
+  let elifdef = diffTexts(
+    "void f(void):\n    return 0\n#if 0\nint skipped = 1\n#elifdef FEATURE\nint kept = 3\n#endif\n",
+    "void f(void) {\n    return 0;\n}\n#if 0\nint skipped = 1\n#elifdef FEATURE\nint kept = 3;\n#endif\n")
+  if elifdef.len != 0:
+    quit("self-test elifdef differed: " & elifdef[0], 1)
   matrixAgrees()
   echo "self-test ok"
 
 proc main() =
   var advisory = false
+  var witness = false
+  var diffEmit = false
+  var mapPath = ""
   var roots: seq[string] = @[]
-  for arg in commandLineParams():
+  var args = commandLineParams()
+  var i = 0
+  while i < args.len:
+    let arg = args[i]
     if arg == "--help" or arg == "-h":
       echo "cite " & citeVersion
-      echo "cite [--advisory] [--matrix] [--self-test] [--version] [files or directories]"
+      echo "cite [--advisory] [--witness] [--diff-emit] [--map file] [--matrix] [--self-test] [--version] [files or directories]"
       echo "Cites guideline numbers a parse can see. --matrix lists what is not decided."
+      echo "--witness prints the brace-bounded fragment around each citation."
+      echo "--diff-emit compares a .sc file with offside emit. That is not a guideline."
+      echo "--map reads host-line spaced-line pairs and prints the spaced line."
       return
     elif arg == "--version":
       echo "cite " & citeVersion
@@ -868,23 +1220,53 @@ proc main() =
       return
     elif arg == "--advisory":
       advisory = true
+    elif arg == "--witness":
+      witness = true
+    elif arg == "--diff-emit":
+      diffEmit = true
+    elif arg == "--map":
+      inc i
+      if i >= args.len:
+        quit("--map needs a file", 2)
+      mapPath = args[i]
     elif arg.startsWith("-"):
       quit("unknown option " & arg, 2)
     else:
       roots.add(arg)
+    inc i
   if roots.len == 0:
     roots.add(".")
   var findings: seq[Finding] = @[]
   var funcs: seq[FuncBody] = @[]
   var tags: seq[TagRef] = @[]
+  var sources = initTable[string, string]()
+  var near = initCountTable[string]()
   var count = 0
+  let lineMap = loadMap(mapPath)
+  if mapPath.len > 0 and lineMap.len == 0:
+    stderr.writeLine("map: no pairs in " & mapPath)
   for root in roots:
     for path in filesOf(root):
       inc count
-      let ran = check(path, readFile(path))
+      let src = readFile(path)
+      sources[path] = src
+      let ran = check(path, src)
       findings.add(ran.findings)
       funcs.add(ran.funcs)
       tags.add(ran.tags)
+      for id, n in nearMiss:
+        near.inc(id, n)
+      if diffEmit and path.endsWith(".sc"):
+        let bin = offsideBin()
+        if bin.len == 0:
+          stderr.writeLine("diff-emit: offside was not found")
+        else:
+          let emitted = execProcess(bin, args = ["emit", path], options = {poUsePath})
+          if "{\n" notin emitted and "{" notin emitted:
+            stderr.writeLine("diff-emit: " & bin & " did not emit C for " & path)
+          else:
+            for row in diffTexts(src, emitted):
+              echo "diff ", path, ": ", row
   findings.add(recursive(funcs))
   findings.add(unusedTags(tags))
   findings.add(dupDefs(funcs))
@@ -895,11 +1277,27 @@ proc main() =
     if item.required: required.add(item) else: advice.add(item)
   let shown = if advisory: required & advice else: required
   for item in shown:
-    if item.line == 0:
+    var lineNo = item.line
+    if lineMap.len > 0 and not item.path.endsWith(".sc") and lineNo in lineMap:
+      lineNo = lineMap[lineNo]
+    if lineNo == 0:
       echo item.path, ": ", item.rule, ": ", item.text
     else:
-      echo item.path, ":", item.line, ": ", item.rule, ": ", item.text
+      echo item.path, ":", lineNo, ": ", item.rule, ": ", item.text
+    if witness and lineNo > 0 and item.path in sources:
+      var shownSrc = sources[item.path]
+      if looksSpaced(shownSrc):
+        shownSrc = restoreSpaced(shownSrc)
+      echo "witness:"
+      echo witnessOf(shownSrc, lineNo)
   echo ""
+  if near.len > 0:
+    var ids: seq[string] = @[]
+    for id in near.keys:
+      ids.add(id)
+    ids.sort(cmpRule)
+    for id in ids:
+      echo "near ", id, "  ", near[id]
   var tally = initCountTable[string]()
   for item in findings:
     tally.inc(item.rule)

@@ -4,7 +4,7 @@ cite is a small checker for C. Point it at a file or a directory and it reports 
 
 A quiet run means the checked rows were quiet. `cite --matrix` lists the rest. Silence is not a proof.
 
-This is alpha software, version 0.1.0-alpha.1. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+This is alpha software, version 0.2.0-alpha.1. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
 
 ## A citation
 
@@ -61,6 +61,16 @@ build/cite --matrix
 build/cite --advisory path/to/src
 ```
 
+A `.sc` file is spaced C, the dialect offside reads. A trailing colon and an indent stand where host C has braces, and a newline stands where host C has a semicolon. Cite restores those before it checks, and the line numbers stay the spaced lines. Host `.c` and `.h` are unchanged.
+
+```sh
+build/cite --witness path/to/src
+build/cite --diff-emit path/to/file.sc
+build/cite --map file.map path/to/emitted.c
+```
+
+`--witness` prints the brace-bounded fragment around each citation. `--diff-emit` compares cite's restoration with `offside emit`. That comparison is not a guideline. `--map` reads offside's `host-line spaced-line` pairs and prints the spaced line. A run also prints `near ID count` when a partial row saw the case it does not decide.
+
 ## The matrix
 
 Every guideline cite claims to know is in one of two places.
@@ -73,6 +83,6 @@ A few rows are in both places. The parse can see a slice of the guideline, and t
 
 ## Version
 
-The number is `citeVersion` in `src/cite.nim`. While cite is alpha, it has the form `0.1.0-alpha.N`.
+The number is `citeVersion` in `src/cite.nim`. While cite is alpha, it has the form `0.2.0-alpha.N`.
 
-A push to `master` runs the self-test on Linux and Windows. A tag `v0.1.0-alpha.N` does the same and, when the tag matches `cite --version`, publishes a prerelease. macOS is built in that same tag run when a runner accepts the job, and its executable is added to the prerelease. A tag that does not say alpha, beta, or rc is published as a release. This project is not there yet.
+A push to `master` runs the self-test on Linux and Windows. A tag `v0.2.0-alpha.N` does the same and, when the tag matches `cite --version`, publishes a prerelease. macOS is built in that same tag run when a runner accepts the job, and its executable is added to the prerelease. A tag that does not say alpha, beta, or rc is published as a release. This project is not there yet.

@@ -140,18 +140,25 @@ const
   ## clean run cannot be read as a proof.
   undecidedRows = [
     ("2.1", "code unreachable only because of a value, a preprocessor branch, or a jump that is itself unreachable, is not seen"),
+    ("2.2", "a dead store other than a name assigned to itself is not seen"),
     ("5.1", "an object, a macro, and the C90 six-character case-insensitive limit, are not seen"),
+    ("5.2", "a repeated declarator in one list, a parameter, a file-scope object, and a name repeated across a preprocessor line, are not seen"),
+    ("5.7", "a tag defined again in another file is not seen"),
     ("6.1", "a typedef or a macro used as the bit-field type is not seen"),
     ("6.2", "a typedef width, an unnamed field, and a width that is not the literal 1, are not seen"),
     ("7.2", "a constant whose unsigned type depends on the width of long is not seen"),
     ("7.4", "a later assignment and a typedef for char are not seen"),
     ("8.1", "an object and a declaration inside a function are not seen"),
+    ("8.3", "a parameter type, an empty (), and a declaration in another file, are not seen"),
     ("8.6", "an object definition, a tentative definition, a K&R definition, and a definition in a file that was not passed, are not seen"),
     ("8.12", "an enumerator value that is not an integer literal, a list that contains a preprocessor line, or a colon before the brace, is not seen"),
     ("9.1", "a read in a nested brace, in a call, or after a conditional, and a typedef or an array, are not seen"),
     ("9.2", "a missing inner brace, a macro initializer, a typedef, and a pointer to an array are not seen"),
     ("9.4", "a positional overlap, and a designator that is not .name or a simple index, are not seen"),
+    ("9.5", "an array bound written as a macro, and a designator that is not .name or [index] =, are not seen"),
+    ("11.1", "a conversion without a cast, and a function named only in another file, are not seen"),
     ("11.8", "a cast of a call, a typedef that hides the qualifier, and a cast other than a name or one field index, are not seen"),
+    ("11.9", "a pointer hidden by a typedef, and a null constant other than a lone integer zero, are not seen"),
     ("13.1", "a call, a volatile read, and an initializer that is not a brace list, are not seen"),
     ("13.2", "a side effect through a pointer, a call, a volatile, a comparison, or a modification outside an assignment or a call argument, is not seen"),
     ("13.5", "a call on the right of && or || is not seen"),
@@ -173,12 +180,12 @@ const
     ("ARR38-C", "library function argument bounds"),
     ("CON37-C", "signal in a multithreaded program"),
     ("DCL30-C", "storage duration"),
-    ("DCL31-C", "declare before use, across the program"),
+    ("DCL31-C", "a use in a nested brace, and a file-scope use, are not seen"),
     ("DCL36-C", "conflicting linkage"),
-    ("DCL38-C", "flexible array member syntax needs a full declarator"),
+    ("DCL38-C", "a flexible array hidden by a typedef or a macro is not seen"),
     ("DCL39-C", "padding leaked across a trust boundary"),
-    ("DCL40-C", "incompatible declarations"),
-    ("ENV30-C", "mutating getenv and locale results"),
+    ("DCL40-C", "an incompatible type, and a declaration in another file, are not seen"),
+    ("ENV30-C", "a write after a conditional, and a write through a member, are not seen"),
     ("ENV31-C", "environment pointer invalidated"),
     ("ENV32-C", "exit handlers return normally"),
     ("ENV34-C", "a use inside a call, in a nested brace, or after a conditional, is not seen"),
@@ -214,15 +221,15 @@ const
     ("MSC38-C", "a predefined identifier that may be a macro"),
     ("PRE31-C", "a macro defined in another file is not seen"),
     ("SIG30-C", "async-signal-safe calls inside a handler"),
-    ("STR31-C", "storage for a string"),
+    ("STR31-C", "a destination whose bound is not a literal, and a source that is not a string literal, are not seen"),
     ("STR32-C", "wide and narrow strings"),
     ("STR34-C", "character converted to unsigned char"),
-    ("STR38-C", "wide and narrow string functions"),
+    ("STR38-C", "a string that is not a literal is not seen"),
   ]
   ## What --matrix prints as checked. Every rule-table id belongs here.
   ## --self-test fails when one is missing or has no counted case.
   checkedIds* = [
-    "2.1", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "11.8",
+    "2.1", "2.2", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "5.2", "5.7", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "9.5", "11.1", "11.8", "11.9",
     "12.2", "12.3", "12.5",
     "13.1", "13.2", "13.4", "13.5", "13.6",
     "14.1", "14.3",
@@ -232,12 +239,12 @@ const
     "20.1", "20.2", "20.3", "20.4", "20.5", "20.7", "20.10", "20.11", "20.12", "20.13", "20.14",
     "21.1", "21.3", "21.4", "21.5", "21.6", "21.7", "21.8", "21.9", "21.10",
     "21.11", "21.12", "21.19", "21.20", "22.2", "22.5", "22.6",
-    "CON36-C", "DCL16-C", "DCL37-C", "DCL41-C", "ENV33-C", "ENV34-C", "ERR33-C", "ERR34-C",
+    "CON36-C", "DCL16-C", "DCL31-C", "DCL37-C", "DCL38-C", "DCL40-C", "DCL41-C", "ENV30-C", "ENV33-C", "ENV34-C", "ERR33-C", "ERR34-C",
     "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C",
-    "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C",
+    "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C", "STR31-C", "STR38-C",
   ]
   ## Checked for a slice, still not decided for the rest of the guideline.
-  partialIds* = ["2.1", "5.1", "6.1", "6.2", "7.2", "7.4", "8.1", "8.6", "8.12", "9.1", "9.2", "9.4", "11.8", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "16.7", "17.4", "18.5", "18.6", "21.19", "21.20", "22.2", "22.5", "22.6", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C"]
+  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.7", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "16.7", "17.4", "18.5", "18.6", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
   keywordList = [
     "auto", "break", "case", "char", "const", "continue", "default", "do",
     "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",
