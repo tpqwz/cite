@@ -163,8 +163,10 @@ const
     ("9.4", "a positional overlap, and a designator that is not .name or a simple index, are not seen"),
     ("9.5", "an array bound written as a macro, and a designator that is not .name or [index] =, are not seen"),
     ("11.1", "a conversion without a cast, and a function named only in another file, are not seen"),
+    ("11.3", "a typedef, void *, a call, a member, and a name declared in another file, are not seen"),
     ("11.4", "a typedef, a call, a pointer to void, and a name declared in another file, are not seen"),
     ("11.6", "a typedef, a call, a member, and a name declared in another file, are not seen"),
+    ("11.5", "a typedef, a call, a member, and a name declared in another file, are not seen"),
     ("11.8", "a cast of a call, a typedef that hides the qualifier, and a cast other than a name or one field index, are not seen"),
     ("11.9", "a pointer hidden by a typedef, and a null constant other than a lone integer zero, are not seen"),
     ("13.1", "a call, a volatile read, and an initializer that is not a brace list, are not seen"),
@@ -241,7 +243,7 @@ const
   ## What --matrix prints as checked. Every rule-table id belongs here.
   ## --self-test fails when one is missing or has no counted case.
   checkedIds* = [
-    "2.1", "2.2", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "9.5", "11.1", "11.4", "11.6", "11.8", "11.9",
+    "2.1", "2.2", "2.4", "2.6", "2.7", "3.1", "3.2", "4.1", "4.2", "4.10", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.1", "7.2", "7.3", "7.4", "8.1", "8.2", "8.3", "8.6", "8.10", "8.11", "8.12", "8.14", "9.1", "9.2", "9.4", "9.5", "11.1", "11.3", "11.4", "11.5", "11.6", "11.8", "11.9",
     "12.2", "12.3", "12.5",
     "13.1", "13.2", "13.4", "13.5", "13.6",
     "14.1", "14.3", "14.4",
@@ -256,7 +258,7 @@ const
     "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C", "STR31-C", "STR38-C",
   ]
   ## Checked for a slice, still not decided for the rest of the guideline.
-  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.4", "11.6", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "14.4", "16.7", "17.4", "17.7", "18.5", "18.6", "18.8", "20.8", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
+  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.3", "11.4", "11.5", "11.6", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "14.4", "16.7", "17.4", "17.7", "18.5", "18.6", "18.8", "20.8", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
   keywordList = [
     "auto", "break", "case", "char", "const", "continue", "default", "do",
     "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",

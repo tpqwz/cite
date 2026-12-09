@@ -5592,6 +5592,162 @@ proc citeVoidArith(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
               "cast between void pointer and an arithmetic type", true)
     inc i
 
+proc citeFromVoid(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 11.5. A cast from pointer to void to a pointer to an object.
+  ## A typedef, a call, a member, and a name that is also another pointer stay quiet.
+  var voids = initHashSet[string]()
+  var notVoid = initHashSet[string]()
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text) and
+        (objectDecl(tokens, i) or laterDeclarator(tokens, i) or fileObject(tokens, i)) and
+        not (i + 1 < tokens.len and tokens[i + 1].text == "("):
+      if voidPointerName(tokens, i):
+        voids.incl(tokens[i].text)
+      elif starBefore(tokens, i):
+        notVoid.incl(tokens[i].text)
+    inc i
+  i = 0
+  while i < tokens.len:
+    if tokens[i].text == "(" and opensCast(tokens, i):
+      let close = matchDelim(tokens, i, "(", ")")
+      if close > i and close + 1 < tokens.len and not operandMember(tokens, close + 1):
+        var stars = 0
+        var objT = false
+        var named = false
+        var k = i + 1
+        while k < close and not named:
+          let text = tokens[k].text
+          if text == "*":
+            inc stars
+          elif text in ["const", "volatile", "restrict", "void"] or tokens[k].kind == tkPp:
+            discard
+          elif text in ["struct", "union", "enum"]:
+            objT = true
+          elif tokens[k].kind == tkIdent and not isKeyword(text):
+            let prev = prevSig(tokens, k - 1)
+            if prev >= 0 and tokens[prev].text in ["struct", "union", "enum"]:
+              discard
+            else:
+              named = true
+          else:
+            objT = true
+          inc k
+        let toObj = stars > 0 and objT and not named
+        if toObj and tokens[close + 1].kind == tkIdent and
+            not isKeyword(tokens[close + 1].text):
+          let name = tokens[close + 1].text
+          if name in voids and name notin notVoid:
+            findings.add(path, tokens[i].line, "11.5",
+              "cast from a void pointer to an object pointer", false)
+    inc i
+
+proc pointeeKey(tokens: seq[Tok], nameAt: int): string =
+  ## Unqualified type in front of this pointer declarator. "" is a typedef.
+  if not starBefore(tokens, nameAt):
+    return ""
+  var k = nameAt - 1
+  while k >= 0 and tokens[k].text in ["*", "const", "volatile", "restrict"]:
+    dec k
+  var parts: seq[string] = @[]
+  var depth = 0
+  while k >= 0:
+    let text = tokens[k].text
+    if text == ")" or text == "]":
+      inc depth
+    elif text == "(" or text == "[":
+      if depth == 0:
+        break
+      dec depth
+    elif depth == 0 and text in [";", "{", "}", ","]:
+      break
+    elif depth == 0 and text in ["const", "volatile", "restrict", "static", "extern",
+                                "register", "auto", "inline", "typedef"]:
+      discard
+    elif depth == 0 and text == "void":
+      return "void"
+    elif depth == 0 and (text in declWords or text in ["struct", "union", "enum",
+        "signed", "unsigned", "float", "double"]):
+      parts.add(text)
+    elif depth == 0 and tokens[k].kind == tkIdent and not isKeyword(text):
+      if k > 0 and tokens[k - 1].text in ["struct", "union", "enum"]:
+        parts.add(text)
+      else:
+        return ""
+    dec k
+  var key = ""
+  for n in countdown(parts.high, 0):
+    if key.len > 0:
+      key.add(' ')
+    key.add(parts[n])
+  key
+
+proc castPointeeKey(tokens: seq[Tok], openAt, closeAt: int): string =
+  var parts: seq[string] = @[]
+  var stars = 0
+  var k = openAt + 1
+  while k < closeAt:
+    let text = tokens[k].text
+    if text == "*":
+      inc stars
+    elif text in ["const", "volatile", "restrict"] or tokens[k].kind == tkPp:
+      discard
+    elif text == "void" and stars == 0:
+      return "void"
+    elif text in ["struct", "union", "enum"] or text in declWords or
+        text in ["signed", "unsigned", "float", "double"]:
+      if stars == 0:
+        parts.add(text)
+    elif tokens[k].kind == tkIdent and not isKeyword(text):
+      let prev = prevSig(tokens, k - 1)
+      if prev >= 0 and tokens[prev].text in ["struct", "union", "enum"] and stars == 0:
+        parts.add(text)
+      else:
+        return ""
+    elif tokens[k].kind != tkPp:
+      return ""
+    inc k
+  if stars == 0 or parts.len == 0:
+    return ""
+  var key = ""
+  for part in parts:
+    if key.len > 0:
+      key.add(' ')
+    key.add(part)
+  key
+
+proc citeObjPtr(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## MISRA C:2012 11.3. A cast between pointers to different object types.
+  ## Qualifiers are ignored. `void *`, a typedef, a call, and a member stay quiet.
+  var kind = initTable[string, string]()
+  var muddy = initHashSet[string]()
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].kind == tkIdent and not isKeyword(tokens[i].text) and
+        starBefore(tokens, i) and
+        not (i + 1 < tokens.len and tokens[i + 1].text == "("):
+      let key = pointeeKey(tokens, i)
+      if key.len > 0 and key != "void":
+        let name = tokens[i].text
+        if name in kind and kind[name] != key:
+          muddy.incl(name)
+        else:
+          kind[name] = key
+    inc i
+  i = 0
+  while i < tokens.len:
+    if tokens[i].text == "(" and opensCast(tokens, i):
+      let close = matchDelim(tokens, i, "(", ")")
+      if close > i and close + 1 < tokens.len and not operandMember(tokens, close + 1):
+        let dest = castPointeeKey(tokens, i, close)
+        if dest.len > 0 and dest != "void" and tokens[close + 1].kind == tkIdent and
+            not isKeyword(tokens[close + 1].text):
+          let name = tokens[close + 1].text
+          if name in kind and name notin muddy and kind[name] != dest:
+            findings.add(path, tokens[i].line, "11.3",
+              "cast between pointers to different objects", true)
+    inc i
+
 proc citeFnCast(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## MISRA C:2012 11.1. A cast to a function pointer, or a cast of a function
   ## this file names. A declaration and sizeof stay quiet.
@@ -6437,6 +6593,8 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeFnCast(findings, path, tokens)
   citePtrInt(findings, path, tokens)
   citeVoidArith(findings, path, tokens)
+  citeFromVoid(findings, path, tokens)
+  citeObjPtr(findings, path, tokens)
   citeNullConst(findings, path, tokens)
   citeStrWidth(findings, path, tokens)
   citeStrRoom(findings, path, tokens)

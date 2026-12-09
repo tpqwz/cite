@@ -4,7 +4,7 @@ cite reports the MISRA C and CERT C guideline numbers a C parse can see. It is a
 
 A quiet run means the checked rows were quiet. `cite --matrix` lists the rest. Silence is not a proof.
 
-This is alpha software, version 0.2.0-alpha.2. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+This is alpha software, version 0.2.0-alpha.3. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
 
 ## A citation
 
