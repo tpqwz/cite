@@ -14,7 +14,7 @@ import check
 import lex
 import rules
 
-const citeVersion = "0.2.0-alpha.3"
+const citeVersion = "0.2.0-alpha.4"
 
 proc hasBuildPart(path: string): bool =
   for part in path.replace('\\', '/').split('/'):
@@ -338,8 +338,60 @@ int knr(a)
 {
   return a;
 }
+int knrDup(a, a)
+  int a;
+{
+  return a;
+}
+int knrDecl(a, b, c)
+  int a;
+  int a;
+  int *b;
+  int *b;
+  int (c);
+  int (c);
+{
+  return a;
+}
 void unusedParam(int used, int ignored) {
   used = 1;
+}
+void unusedParen(int (unusedParenName)) {
+}
+void unusedWrap(int ((unusedWrapName))) {
+}
+void unusedStar(int (*unusedStarName)) {
+}
+void unusedOut(int *(unusedOutName)) {
+}
+void unusedArr(int (unusedArrName)[2]) {
+}
+void unusedFn(int (unusedFnName)(void)) {
+}
+void modParen(int (modParenName)) {
+  modParenName = 1;
+}
+void modWrap(int ((modWrapName))) {
+  modWrapName = 1;
+}
+void modStar(int (*modStarName)) {
+  modStarName = 1;
+}
+void modOut(int *(modOutName)) {
+  modOutName = 1;
+}
+void modArr(int (modArrName)[2]) {
+  modArrName = 1;
+}
+void modCmp(int (modCmpName)) {
+  if (modCmpName == 1) {
+  }
+}
+void modThru(int *(modThruName)) {
+  *modThruName = 1;
+}
+void modFn(int (modFnName)(void)) {
+  modFnName = 1;
 }
 void jumps(void) {
   early:
@@ -406,6 +458,8 @@ void commas(void) {
 union Hold {
   int n;
   char raw[4];
+  int holdDup;
+  int holdDup;
 };
 struct Flex {
   int n;
@@ -437,10 +491,181 @@ extern int openEnded[];
 extern int sizedExt[4];
 extern int fnExt(int a[]);
 int ***deep;
+int ****deeper;
 int **two;
 int *const *const *deepC;
+int (***deepParen);
+int ((***deepWrap));
+int (* const * const *deepQual);
+int (*(**deepGap));
+int (*(*(*deepEach)));
+int (*(*twoGap));
+int const ***deepConst;
+int const (***deepConstParen);
+int volatile ((***deepVol));
+int const volatile (***deepBoth);
+int const * const * const *deepConstBetween;
+struct KeptTag const (***tagDeep);
+int (**twoParen);
+int (*fpParen)(void);
+int const **twoConst;
+int const (*fpConst)(void);
 void takesDeep(int ***p) {
   (void)p;
+}
+void takesDeepParen(int (***p)) {
+  (void)p;
+}
+void takesDeepConst(int const (***p)) {
+  (void)p;
+}
+typedef int *OneStar;
+OneStar **deepFromOne;
+OneStar *twoFromOne;
+typedef int **TwoStar;
+TwoStar *deepFromTwo;
+typedef int ***ThreeStar;
+ThreeStar deepFromThree;
+typedef int PlainTd;
+PlainTd ***deepFromPlain;
+typedef OneStar **FromTypedef;
+FromTypedef deepFromChain;
+typedef int *(*TdFn)(void);
+TdFn *deepFromFn;
+#if 0
+typedef int *IfSame;
+#else
+typedef int *IfSame;
+#endif
+IfSame **deepFromIf;
+#if 0
+typedef int **IfDeep;
+#else
+typedef int *IfDeep;
+#endif
+IfDeep **quietIf;
+void tdLeak(void) {
+  typedef int *BlockOne;
+  BlockOne **deepInside;
+}
+BlockOne **quietLeak;
+void tdNestTd(void) {
+  {
+    typedef int *NestOne;
+    NestOne **deepNestTd;
+  }
+  NestOne **quietNestTd;
+}
+void tdBlockChain(void) {
+  typedef OneStar **BlockChain;
+  BlockChain deepFromBlock;
+}
+void tdUse(void) {
+  OneStar **deepInFn;
+  OneStar *twoInFn;
+  {
+    OneStar **deepNest;
+  }
+}
+void tdParam(OneStar **deepParam) {
+  (void)deepParam;
+}
+void tdParamQuiet(OneStar *twoParam) {
+  (void)twoParam;
+}
+void tdFor(void) {
+  for (OneStar **deepFor;;) {
+    break;
+  }
+}
+void tdForQuiet(void) {
+  for (OneStar *twoFor;;) {
+    break;
+  }
+}
+void tdCall(void) {
+  tdParam(OneStar **deepParam);
+}
+void tdFp(int (*tdFpName)(OneStar **deepFp)) {
+  (void)tdFpName;
+}
+void tdFpQuiet(int (*tdFpQuietName)(OneStar *twoFp)) {
+  (void)tdFpQuietName;
+}
+int (*tdFpObj)(OneStar **deepFpObj);
+int (*tdFpObjQuiet)(OneStar *twoFpObj);
+void tdFnParam(int (tdFnName)(OneStar **deepFn)) {
+  (void)tdFnName;
+}
+void tdFpCall(void) {
+  tdParam(int (*tdFpCallName)(OneStar **deepFpCall));
+}
+int sideCall(void) {
+  return 1;
+}
+void sideUses(int ready) {
+  if (ready && sideCall()) {
+  }
+  if (ready || sideCall()) {
+  }
+  if (ready && (sideCall())) {
+  }
+  if (sideCall() && ready) {
+  }
+  if (ready && sideCall) {
+  }
+  if (ready && (*sideFp)()) {
+  }
+  if (ready || (*sideFp)()) {
+  }
+  if ((*sideFp)() && ready) {
+  }
+  if (ready && (*sideFp)) {
+  }
+  if (ready && (**sideFp)()) {
+  }
+  if (ready || (**sideFp)()) {
+  }
+  if ((**sideFp)() && ready) {
+  }
+  if (ready && (***sideFp)()) {
+  }
+  if (ready || (***sideFp)()) {
+  }
+  if ((***sideFp)() && ready) {
+  }
+  if (ready && (****sideFp)()) {
+  }
+  if (ready || (****sideFp)()) {
+  }
+  if ((****sideFp)() && ready) {
+  }
+  if (ready && (*****sideFp)()) {
+  }
+  if (ready && (* const *sideFp)()) {
+  }
+  if (ready || (* const *sideFp)()) {
+  }
+  if (ready && (* volatile *sideFp)()) {
+  }
+  if (ready && (* const *sideFp)) {
+  }
+  if (ready && (*(*sideFp))()) {
+  }
+  if (ready || (*(*sideFp))()) {
+  }
+  if ((*(*sideFp))() && ready) {
+  }
+  if (ready && ((*sideFp))()) {
+  }
+  if (ready && (sideCall)()) {
+  }
+  if (ready || (sideCall)()) {
+  }
+  if ((sideCall)() && ready) {
+  }
+  if (ready && (sideFp)()) {
+  }
 }
 void arrSize(int sizedA[4], int openA[], int *ptr) {
   int localA[4];
@@ -449,6 +674,21 @@ void arrSize(int sizedA[4], int openA[], int *ptr) {
   (void)sizeof(ptr);
   (void)sizeof(localA);
   (void)sizeof(sizedA[0]);
+}
+void arrParen(int (sizedParen)[4]) {
+  (void)sizeof(sizedParen);
+}
+void arrWrap(int ((sizedWrap))[4]) {
+  (void)sizeof(sizedWrap);
+}
+void arrInside(int (sizedInside[4])) {
+  (void)sizeof(sizedInside);
+}
+void arrStarInside(int (*sizedStars[4])) {
+  (void)sizeof(sizedStars);
+}
+void arrPtr(int (*sizedPtr)[4]) {
+  (void)sizeof(sizedPtr);
 }
 void vlaUse(int n) {
   int buf[n];
@@ -515,6 +755,2418 @@ void objPtr(int *ip, char *cp) {
   (void)a;
   (void)b;
   (void)cp;
+}
+void floatPtr(int *ip, float f) {
+  float g;
+  int *q;
+  g = (float)ip;
+  q = (int *)f;
+  g = (float)&g;
+  (void)g;
+  (void)q;
+}
+void ptrArith(int *p, int n) {
+  int *q;
+  int m;
+  q = p + 1;
+  q = p - n;
+  q += 1;
+  m = n + 1;
+  q++;
+  q = &n + 1;
+  q = (&n) + 1;
+  q = &(n) + 1;
+  q = ((&n)) + 1;
+  q = (p) + 1;
+  q = ((p)) + 1;
+  q = 1 + (p);
+  (q) += 1;
+  q = (p + 1) + 1;
+  q = (1 + p) + 1;
+  q = ((p + 1)) + 1;
+  q = 1 + (p + 1);
+  m = (m + 1) + 1;
+  q = (p + 1 + 1) + 1;
+  q = p + 1 + 1 + 1;
+  q = p + 1 + 1 + 1 + 1;
+  q = p + 1 + 1 + 1 + 1 + 1;
+  q = p + 1 + 1 + 1 + 1 + 1 + 1;
+  q = (p + 1 + 1 + 1) + 1;
+  q = (p + 1 + 1 + 1 + 1) + 1;
+  q = (p + 1 + 1 + 1 + 1 + 1) + 1;
+  q = (p + 1 + 1 + 1 + 1 + 1 + 1) + 1;
+  q = (1 + 1 + 1 + p) + 1;
+  q = (1 + 1 + 1 + 1 + p) + 1;
+  q = (1 + 1 + 1 + 1 + 1 + p) + 1;
+  q = (1 + 1 + 1 + 1 + 1 - p) + 1;
+  q = (1 + (p)) + 1;
+  q = (1 + ((p))) + 1;
+  m = (1 + (m)) + 1;
+  m = (1 + ((m))) + 1;
+  q = (1 + 1 + (p)) + 1;
+  m = (1 + 1 + (m)) + 1;
+  q = p - 1 - 1;
+  q = p + 1 - 1;
+  q = p - 1 + 1;
+  q = 1 + p - 1;
+  q = 1 - p + 1;
+  m = m + 1 - 1;
+  q = p - 1 - 1 - 1;
+  q = p - 1 - 1 - 1 - 1;
+  q = p - 1 - 1 - 1 - 1 - 1;
+  m = m + 1 + 1 + 1;
+  m = m + 1 + 1 + 1 + 1;
+  m = m + 1 + 1 + 1 + 1 + 1;
+  m = m + 1 + 1 + 1 + 1 + 1 + 1;
+  q = (1 - p) + 1;
+  m = (m) + 1;
+  q = (int *)m + 1;
+  q = (int *)m + 1 + 1;
+  q = (int *)m + 1 + 1 + 1 + 1 + 1;
+  q = (int *)m + 1 + 1 + 1 + 1 + 1 + 1;
+  q = (int *)(m) + 1;
+  q = (int *)(m) + 1 + 1;
+  m = (int)m + 1;
+  m = (int)m + 1 + 1;
+  m = (int)(m) + 1;
+  q = 1 + (int *)m;
+  q = 1 + (int *)(m);
+  m = 1 + (int)m;
+  m = 1 + (int)(m);
+  q = (1 + (int *)m) + 1;
+  m = (1 + (int)m) + 1;
+  q = (int * const)m + 1;
+  q = (int * volatile)m + 1;
+  q = (int * restrict)m + 1;
+  q = (int * const volatile)m + 1;
+  q = (int * const)m + 1 + 1;
+  m = (int const)m + 1;
+  q = ((int *)m) + 1;
+  q = ((int *)(m)) + 1;
+  q = (((int *)m)) + 1;
+  m = ((int)m) + 1;
+  m = ((*p)) + 1;
+  q = ((int *)m) + 1 + 1;
+  q = (1 + ((int *)m)) + 1;
+  m = (1 + ((int)m)) + 1;
+  q = (int *)1 + 1;
+  q = (int *)0 + 1;
+  q = (int *)1 + 1 + 1;
+  q = (int *)(1) + 1;
+  q = ((int *)1) + 1;
+  q = ((int *)0) + 1;
+  q = (((int *)1)) + 1;
+  q = ((int *)(1)) + 1;
+  q = 1 + (int *)1;
+  q = 1 + ((int *)1);
+  q = (1 + (int *)1) + 1;
+  q = (int (*)[4])m + 1;
+  q = (int (*)[4])m + 1 + 1;
+  q = (int (* const)[4])m + 1;
+  q = (int (*)[4][2])m + 1;
+  q = (int (*)[])m + 1;
+  q = 1 + (int (*)[4])m;
+  q = ((int (*)[4])m) + 1;
+  m = (int (*)(void))m + 1;
+  q = (int (*)[citeNope + 1])m + 1;
+  q = (int (*)[4 + 1])m + 1;
+  q = (int (*)[sizeof(int)])m + 1;
+  m = (int)1 + 1;
+  m = ((int)1) + 1;
+  m = ((int)(1)) + 1;
+  m = 1 + (int)1;
+  m = (1 + (int)1) + 1;
+  m = m * 10 + (*p - '0');
+  m = *(p) + 1;
+  m = id(p) - 1;
+  m = sizeof(p) - 1;
+  (void)q;
+  (void)m;
+}
+void ptrDiff(int *ip, char *cp, int *iq) {
+  int n;
+  n = ip - iq;
+  n = ip - cp;
+  n = (ip) - (cp);
+  n = (ip) - (iq);
+  n = ip - iq - 1;
+  n = ip - iq - 1 - 1;
+  n = ip - iq - 1 - 1 - 1;
+  n = ip - iq - 1 - 1 - 1 - 1;
+  (void)n;
+}
+void ptrLevel(int **citePp, int *citeP, int n) {
+  int *q;
+  int m;
+  int *citeArr[4];
+  int citeInts[4];
+  q = citePp[0] + 1;
+  q = *citePp + 1;
+  q = citePp[n] + 1;
+  q = 1 + *citePp;
+  q = 1 + *(citePp);
+  q = 1 + *((citePp));
+  q = *(citePp) + 1 + 1;
+  m = *(citeP) + 1 + 1;
+  m = **(citePp) + 1 + 1;
+  q = 1 + (*citePp);
+  q = 1 + (*(citePp));
+  q = 1 + (*((citePp)));
+  q = 1 + ((*citePp));
+  q = (*citePp) + 1;
+  q = (*(citePp)) + 1;
+  q = (*citePp) + 1 + 1;
+  m = 1 + *(citeP);
+  m = 1 + **(citePp);
+  m = 1 + (*citeP);
+  m = 1 + (**citePp);
+  m = (*citeP) + 1;
+  m = (**citePp) + 1;
+  m = 1 + (*citePp)[0];
+  m = (*citePp)[0] + 1;
+  m = *(citePp)[0] + 1;
+  m = 1 + *(citePp)[0];
+  m = *citePp[0] + 1;
+  m = 1 + *citePp[0];
+  m = n * (citePp)[0] + 1;
+  m = *(*citePp)[0] + 1;
+  m = 1 + *(*citePp)[0];
+  q = 1 + (citePp[0]);
+  q = 1 + ((citePp)[0]);
+  q = 1 + (((citePp)[0]));
+  m = 1 + (citeP[0]);
+  m = 1 + ((citeP)[0]);
+  m = 1 + (citePp[0][0]);
+  m = 1 + ((*citePp)[0]);
+  m = (*citePp)[0] + 1 + 1;
+  m = 1 + (*citePp)[0] + 1;
+  m = *citePp[0] + 1 + 1;
+  m = 1 + *citePp[0] + 1;
+  q = 1 + citePp[0];
+  q = 1 + citePp[0] + 1;
+  citePp[0] += 1;
+  *(citePp)[0] += 1;
+  *(*citePp)[0] += 1;
+  (*citePp[0]) += 1;
+  ((*citePp[0])) += 1;
+  m = (*citePp[0] + 1 - 1) + 1;
+  m = (*citePp[0] + 1 - 1 + 1 - 1) + 1;
+  m = (*citePp[0] + 1 - 1 + 1 - 1 + 1) - 1;
+  m = (*citePp[0] + 1 - 1 + 1 - 1 + 1 - 1) + 1;
+  citePp[0] -= 1;
+  q = citePp[0] - 1;
+  q = 1 - citePp[0];
+  q = citePp[0] - 1 - 1;
+  q = citePp[0] + 1 - 1;
+  q = citePp[0] - 1 + 1;
+  q = 1 + citePp[0] - 1;
+  q = 1 - citePp[0] + 1;
+  m = citeP[0] + 1 - 1;
+  m = citePp[0][0] + 1 - 1;
+  m = (*citePp)[0] + 1 - 1;
+  q = 1 - citePp[0] - 1;
+  m = citeP[0] - 1 - 1;
+  m = 1 - citeP[0] - 1;
+  m = citePp[0][0] - 1 - 1;
+  m = (*citePp)[0] - 1 - 1;
+  m = citeP[0] - 1;
+  m = 1 - citeP[0];
+  m = citePp[0][0] - 1;
+  m = *citePp[0] - 1;
+  m = *citePp[0] + 1 - 1;
+  m = 1 - *citePp[0] + 1;
+  m = *(citePp)[0] + 1 - 1;
+  m = 1 - *(citePp)[0] + 1;
+  m = *(*citePp)[0] + 1 - 1;
+  m = 1 - *(*citePp)[0] + 1;
+  m = 1 - (*citePp)[0];
+  citeP[0] += 1;
+  citePp[0][0] += 1;
+  (*citePp)[0] += 1;
+  m = 1 + citeP[0] + 1;
+  m = 1 + citePp[0][0] + 1;
+  m = 1 + citeP[0];
+  m = 1 + citePp[0][0];
+  q = (1 + citePp[0]) + 1;
+  m = (1 + citeP[0]) + 1;
+  m = (1 + citePp[0][0]) + 1;
+  q = *(citePp) + 1;
+  q = (citePp[0]) + 1;
+  q = (citePp[0] + 1) + 1;
+  q = ((citePp[0] + 1)) + 1;
+  m = (citeP[0] + 1) + 1;
+  m = (citePp[0][0] + 1) + 1;
+  q = ((citePp[0])) + 1;
+  q = (((citePp[0]))) + 1;
+  q = (citePp)[0] + 1;
+  q = ((citePp)[0]) + 1;
+  m = (citeP)[0] + 1;
+  m = (citeP[0]) + 1;
+  m = ((citeP[0])) + 1;
+  m = (citePp[0][0]) + 1;
+  m = ((citePp[0][0])) + 1;
+  m = *(citeP) + 1;
+  m = **(citePp) + 1;
+  m = citeP[0] + 1;
+  m = *citeP + 1;
+  m = citePp[0][0] + 1;
+  m = **citePp + 1;
+  q = citeArr[0] + 1;
+  q = citePp[n - 1] + 1;
+  m = citeP[n - 1] + 1;
+  m = citePp[n - 1][0] + 1;
+  q = 1 + citePp[n - 1];
+  m = 1 + citeP[n - 1];
+  q = (1 + 1 + 1 + citePp[0]) + 1;
+  m = (1 + 1 + 1 + citeP[0]) + 1;
+  q = (1 + 1 + (citePp[0])) + 1;
+  q = (1 + 1 + ((citePp[0]))) + 1;
+  m = (1 + 1 + (citeP[0])) + 1;
+  m = (1 + 1 + ((citeP[0]))) + 1;
+  q = citeArr[n - 1] + 1;
+  m = citeInts[n - 1] + 1;
+  m = citeArr[0][0] + 1;
+  m = citeInts[0] + 1;
+  q = &citeInts[0] + 1;
+  m = &citeInts[0] - 1;
+  q = &citeInts[0] + 1 + 1;
+  m = 1 - &citeInts[0] - 1;
+  m = &&citeInts[0] + 1;
+  m = m & citeInts[0] + 1;
+  q = &(citeInts[0]) + 1;
+  m = 1 - &(citeInts[0]) - 1;
+  m = &&(citeInts[0]) + 1;
+  m = m & (citeInts[0]) + 1;
+  m = n * citePp + 1;
+  m = !*citePp + 1;
+  m = (*citePp[0] + 1) - 1;
+  m = (*(*citePp)[0] + 1) - 1;
+  m = (*citePp[0] + 1 + 1) - 1;
+  m = ((*citePp[0] + 1)) - 1;
+  m = (1 + *citePp[0] + 1) - 1;
+  m = (1 + 1 + *citePp[0] + 1) - 1;
+  m = (1 + 1 + 1 + *citePp[0] + 1) - 1;
+  m = (1 + 1 + 1 + 1 + *citePp[0] + 1) - 1;
+  m = (1 + 1 + 1 + 1 + 1 + *citePp[0] + 1) - 1;
+  m = (*citePp[0] + 1 + 1 + 1 + 1 + 1) - 1;
+  m = (*citePp[0] + 1 + 1 + 1 + 1 + 1 + 1) - 1;
+  (void)q;
+  (void)m;
+}
+void ptrTwo(void) {
+  int *q;
+  int m;
+  q = deep[0][0] + 1;
+  q = deep[0][0][0] + 1;
+  q = (*deep)[0] + 1;
+  q = 1 + (*deep)[0];
+  m = (*deep)[0][0] + 1;
+  m = 1 + (*deep)[0][0];
+  m = (**deep)[0] + 1;
+  m = 1 + (**deep)[0];
+  q = *(deep)[0] + 1;
+  q = 1 + *(deep)[0];
+  q = *deep[0] + 1;
+  q = 1 + *deep[0];
+  m = *(deep)[0][0] + 1;
+  m = 1 + *(deep)[0][0];
+  m = *deep[0][0] + 1;
+  m = 1 + *deep[0][0];
+  m = **(deep)[0] + 1;
+  m = 1 + **(deep)[0];
+  m = **deep[0] + 1;
+  m = 1 + **deep[0];
+  q = *(*deeper)[0] + 1;
+  q = 1 + *(*deeper)[0];
+  m = *(*deep)[0] + 1;
+  m = 1 + *(*deep)[0];
+  m = *(*deeper)[0][0] + 1;
+  m = 1 + *(*deeper)[0][0];
+  q = ((*deep)[0]) + 1;
+  q = 1 + ((*deep)[0]);
+  m = 1 + ((*deep)[0][0]);
+  q = (*deep)[0] + 1 + 1;
+  (*deep)[0] += 1;
+  *deep[0] += 1;
+  *(deep)[0] += 1;
+  *(deep)[0] -= 1;
+  *(*deeper)[0] += 1;
+  *(*deeper)[0] -= 1;
+  *(*deep)[0] += 1;
+  *(deep)[0][0] += 1;
+  (*deep[0]) += 1;
+  (*deep[0]) -= 1;
+  (*(deep)[0]) += 1;
+  (*(*deeper)[0]) += 1;
+  (*deep[0][0]) += 1;
+  (*(*deep)[0]) += 1;
+  ((*deep[0])) += 1;
+  ((*(deep)[0])) += 1;
+  ((*(*deeper)[0])) += 1;
+  ((*deep[0][0])) += 1;
+  q = (*deep[0] + 1 - 1) + 1;
+  q = (*deep[0] - 1 + 1) - 1;
+  q = (*(deep)[0] + 1 - 1) + 1;
+  q = (*(*deeper)[0] + 1 - 1) + 1;
+  q = (1 - *deep[0] - 1) + 1;
+  m = (*deep[0][0] + 1 - 1) + 1;
+  q = (*deep[0] + 1 - 1 + 1 - 1) + 1;
+  q = (*(deep)[0] + 1 - 1 + 1 - 1) + 1;
+  q = (*(*deeper)[0] + 1 - 1 + 1 - 1) + 1;
+  q = (1 - *deep[0] + 1 - 1) + 1;
+  m = (*deep[0][0] + 1 - 1 + 1 - 1) + 1;
+  q = (*deep[0] + 1 - 1 + 1 - 1 + 1) - 1;
+  q = (*(deep)[0] + 1 - 1 + 1 - 1 + 1) - 1;
+  q = (*(*deeper)[0] + 1 - 1 + 1 - 1 + 1) - 1;
+  q = (1 - *deep[0] + 1 - 1 + 1) - 1;
+  m = (*deep[0][0] + 1 - 1 + 1 - 1 + 1) - 1;
+  q = (*deep[0] + 1 - 1 + 1 - 1 + 1 - 1) + 1;
+  q = (*(deep)[0] + 1 - 1 + 1 - 1 + 1 - 1) + 1;
+  q = (*(*deeper)[0] + 1 - 1 + 1 - 1 + 1 - 1) + 1;
+  q = (1 - *deep[0] + 1 - 1 + 1 - 1) + 1;
+  m = (*deep[0][0] + 1 - 1 + 1 - 1 + 1 - 1) + 1;
+  q = (*deep)[0] - 1;
+  q = 1 - (*deep)[0];
+  q = (*deep)[0] - 1 - 1;
+  q = (*deep)[0] + 1 - 1;
+  q = (*deep)[0] - 1 + 1;
+  m = (*deep)[0][0] + 1 - 1;
+  q = 1 - (*deep)[0] - 1;
+  q = *deep[0] - 1;
+  q = *deep[0] + 1 - 1;
+  q = *deep[0] - 1 + 1;
+  q = 1 + *deep[0] - 1;
+  q = 1 - *deep[0] + 1;
+  q = *deep[0] - 1 - 1;
+  q = 1 - *deep[0] - 1;
+  q = *(deep)[0] + 1 - 1;
+  q = *(deep)[0] - 1 + 1;
+  q = 1 + *(deep)[0] - 1;
+  q = 1 - *(deep)[0] + 1;
+  q = *(deep)[0] - 1 - 1;
+  q = 1 - *(deep)[0] - 1;
+  m = *deep[0][0] + 1 - 1;
+  m = **deep[0] + 1 - 1;
+  m = *(deep)[0][0] + 1 - 1;
+  m = **(deep)[0] + 1 - 1;
+  q = *(*deeper)[0] + 1 - 1;
+  q = *(*deeper)[0] - 1 + 1;
+  q = 1 + *(*deeper)[0] - 1;
+  q = 1 - *(*deeper)[0] + 1;
+  q = *(*deeper)[0] - 1 - 1;
+  q = 1 - *(*deeper)[0] - 1;
+  m = *(*deep)[0] + 1 - 1;
+  m = *(*deeper)[0][0] + 1 - 1;
+  (*deep)[0][0] += 1;
+  q = 1 + (*deep)[0] + 1;
+  q = *deep[0] + 1 + 1;
+  q = 1 + *deep[0] + 1;
+  m = (*deep)[0][0] + 1 + 1;
+  q = (*deep[0] + 1) - 1;
+  q = (*deep[0] - 1) + 1;
+  q = (1 + *deep[0]) - 1;
+  q = (1 - *deep[0]) + 1;
+  q = (*(deep)[0] + 1) - 1;
+  q = (1 - *(deep)[0]) + 1;
+  q = (*(*deeper)[0] + 1) - 1;
+  q = (1 - *(*deeper)[0]) + 1;
+  m = (*deep[0][0] + 1) - 1;
+  m = (*(*deep)[0] + 1) - 1;
+  q = (*deep[0] + 1 + 1) - 1;
+  q = (*deep[0] + 1 + 1) + 1;
+  q = (*(deep)[0] + 1 + 1) - 1;
+  q = (*(*deeper)[0] + 1 + 1) - 1;
+  q = (1 - *deep[0] + 1) - 1;
+  q = ((*deep[0] + 1)) - 1;
+  m = (*deep[0][0] + 1 + 1) - 1;
+  q = (1 + *deep[0] + 1) - 1;
+  q = (1 + *deep[0] - 1) + 1;
+  q = (1 + *(deep)[0] + 1) - 1;
+  q = (1 + *(*deeper)[0] + 1) - 1;
+  m = (1 + *deep[0][0] + 1) - 1;
+  m = (1 + *(*deep)[0] + 1) - 1;
+  q = (1 + 1 + *deep[0] + 1) - 1;
+  q = (1 + 1 + *(deep)[0] + 1) - 1;
+  q = (1 + 1 + *(*deeper)[0] + 1) - 1;
+  m = (1 + 1 + *deep[0][0] + 1) - 1;
+  q = (1 + 1 + 1 + *deep[0] + 1) - 1;
+  q = (1 + 1 + 1 + *(deep)[0] + 1) - 1;
+  q = (1 + 1 + 1 + *(*deeper)[0] + 1) - 1;
+  m = (1 + 1 + 1 + *deep[0][0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + *deep[0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + *(deep)[0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + *(*deeper)[0] + 1) - 1;
+  m = (1 + 1 + 1 + 1 + *deep[0][0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + 1 + *deep[0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + 1 + *(deep)[0] + 1) - 1;
+  q = (1 + 1 + 1 + 1 + 1 + *(*deeper)[0] + 1) - 1;
+  m = (1 + 1 + 1 + 1 + 1 + *deep[0][0] + 1) - 1;
+  q = (*deep[0] + 1 + 1 + 1 + 1 + 1) - 1;
+  q = (*(deep)[0] + 1 + 1 + 1 + 1 + 1) - 1;
+  q = (*(*deeper)[0] + 1 + 1 + 1 + 1 + 1) - 1;
+  m = (*deep[0][0] + 1 + 1 + 1 + 1 + 1) - 1;
+  q = (*deep[0] + 1 + 1 + 1 + 1 + 1 + 1) - 1;
+  q = (*(deep)[0] + 1 + 1 + 1 + 1 + 1 + 1) - 1;
+  q = (*(*deeper)[0] + 1 + 1 + 1 + 1 + 1 + 1) - 1;
+  m = (*deep[0][0] + 1 + 1 + 1 + 1 + 1 + 1) - 1;
+  (void)q;
+  (void)m;
+}
+void ptrToArr(void) {
+  int (*citePa)[4];
+  int citeAa[2][4];
+  int (*citePa2)[3][4];
+  int cite3[2][3][4];
+  int (*citePa3)[2][3][4];
+  int cite4[2][3][4][5];
+  int (*citePa4)[2][3][4][5];
+  int cite5[2][3][4][5][6];
+  int (*citePa5)[2][3][4][5][6];
+  int cite6[2][3][4][5][6][7];
+  int *q;
+  int m;
+  q = citePa[0] + 1;
+  m = citePa[0][0] + 1;
+  q = citeAa[0] + 1;
+  m = citeAa[0][0] + 1;
+  q = citePa2[0][0] + 1;
+  q = cite3[0][0] + 1;
+  m = citePa2[0][0][0] + 1;
+  m = cite3[0][0][0] + 1;
+  q = citePa3[0][0][0] + 1;
+  q = cite4[0][0][0] + 1;
+  m = citePa3[0][0][0][0] + 1;
+  m = cite4[0][0][0][0] + 1;
+  q = citePa4[0][0][0][0] + 1;
+  q = cite5[0][0][0][0] + 1;
+  m = citePa4[0][0][0][0][0] + 1;
+  m = cite5[0][0][0][0][0] + 1;
+  q = citePa5[0][0][0][0][0] + 1;
+  q = cite6[0][0][0][0][0] + 1;
+  q = 1 + citePa5[0][0][0][0][0];
+  q = 1 + cite6[0][0][0][0][0];
+  m = citePa5[0][0][0][0][0][0] + 1;
+  m = cite6[0][0][0][0][0][0] + 1;
+  m = 1 + citePa5[0][0][0][0][0][0];
+  m = 1 + cite6[0][0][0][0][0][0];
+  (void)q;
+  (void)m;
+}
+struct CiteIn {
+  int citeInN;
+};
+struct CiteBox {
+  int *citeMp;
+  int citeMn;
+  int citeMb[4];
+  struct CiteIn citeIn;
+  struct CiteIn citeIns[2];
+  int *citeMa[4];
+  int **citeMpp;
+};
+void memberPtr(struct CiteBox *citeBox, struct CiteBox citeObj) {
+  int *q;
+  int m;
+  q = citeBox->citeMp + 1;
+  q = citeObj.citeMp + 1;
+  q = 1 + citeBox->citeMp;
+  q = 1 + citeObj.citeMp;
+  m = citeBox->citeMn + 1;
+  m = citeObj.citeMn + 1;
+  m = 1 + citeBox->citeMn;
+  m = 1 + citeObj.citeMn;
+  q = citeBox->citeMa[0] + 1;
+  q = citeObj.citeMa[0] + 1;
+  m = citeBox->citeMa[0][0] + 1;
+  q = 1 + citeBox->citeMa[0];
+  m = 1 + citeBox->citeMa[0][0];
+  q = citeBox->citeMpp[0] + 1;
+  m = citeBox->citeMpp[0][0] + 1;
+  m = citeBox->citeMp[0] + 1;
+  struct CiteBox citeRow[2];
+  struct CiteBox *citeRowP;
+  citeRowP = citeBox;
+  q = &citeRow[0] + 1;
+  m = citeRow[0] + 1;
+  q = 1 + citeRow[0].citeMp;
+  q = citeRow[0].citeMp + 1;
+  m = 1 + citeRow[0].citeMn;
+  m = citeRow[0].citeMn + 1;
+  q = 1 + citeRowP[0].citeMp;
+  q = citeRowP[0].citeMp + 1;
+  m = 1 + citeRowP[0].citeMn;
+  m = citeRowP[0].citeMn + 1;
+  q = 1 + citeRow[0].citeMa[0];
+  m = 1 + citeRow[0].citeMa[0][0];
+  q = (citeBox->citeMp) + 1;
+  q = (citeObj.citeMp) + 1;
+  q = 1 + (citeBox->citeMp);
+  q = 1 + (citeObj.citeMp);
+  q = (citeRow[0].citeMp) + 1;
+  q = 1 + (citeRow[0].citeMp);
+  q = ((citeBox->citeMp)) + 1;
+  q = (citeBox->citeMa[0]) + 1;
+  m = (citeBox->citeMn) + 1;
+  m = (citeObj.citeMn) + 1;
+  m = 1 + (citeBox->citeMn);
+  m = 1 + (citeObj.citeMn);
+  m = (citeRow[0].citeMn) + 1;
+  m = 1 + (citeRow[0].citeMn);
+  m = ((citeBox->citeMn)) + 1;
+  m = (citeBox->citeMa[0][0]) + 1;
+  q = (citeBox->citeMp + 1) + 1;
+  q = (1 + citeBox->citeMp) + 1;
+  q = (citeObj.citeMp + 1) + 1;
+  q = (citeBox->citeMp + 1 + 1) + 1;
+  q = citeBox->citeMp + 1 + 1 + 1;
+  m = (citeBox->citeMn + 1) + 1;
+  m = (1 + citeBox->citeMn) + 1;
+  m = (citeObj.citeMn + 1) + 1;
+  m = (citeBox->citeMn + 1 + 1) + 1;
+  m = citeBox->citeMn + 1 + 1 + 1;
+  citeBox->citeMp += 1;
+  citeObj.citeMp += 1;
+  citeBox->citeMn += 1;
+  citeObj.citeMn += 1;
+  citeBox->citeMa[0] += 1;
+  citeBox->citeMa[0][0] += 1;
+  citeBox->citeMp -= 1;
+  citeBox->citeMn -= 1;
+  int citeAn;
+  int *citeAp;
+  citeAp = q;
+  q = 1 + &citeAn;
+  q = 1 + &citeAp;
+  q = 1 + &citeObj.citeMn + 1;
+  q = 1 + &citeBox->citeMn + 1;
+  q = 1 + &citeObj.citeMa[0];
+  citeAp += &citeAn;
+  m = 1 - &citeAn;
+  m = 1 + &&citeAn;
+  q = &citeObj.citeMn + 1;
+  q = &citeBox->citeMn + 1;
+  m = m & citeObj.citeMn + 1;
+  q = &citeRow[0].citeMn + 1;
+  q = &citeRowP[0].citeMn + 1;
+  struct CiteBox citeGrid[2][2];
+  q = &citeGrid[0][0] + 1;
+  m = citeGrid[0][0] + 1;
+  q = &citeGrid[0][0].citeMn + 1;
+  m = citeGrid[0][0].citeMn + 1;
+  m = m & citeGrid[0][0].citeMn + 1;
+  m = m & citeRow[0].citeMn + 1;
+  q = &(citeAn) + 1;
+  q = 1 + &(citeAn);
+  q = &(citeObj.citeMn) + 1;
+  q = 1 + &(citeObj.citeMn) + 1;
+  q = &(citeBox->citeMn) + 1;
+  q = 1 + &(citeBox->citeMn) + 1;
+  q = &(citeRow[0].citeMn) + 1;
+  q = &((citeObj.citeMn)) + 1;
+  m = m & (citeObj.citeMn) + 1;
+  m = 1 - &(citeAn);
+  m = 1 - &citeObj.citeMn;
+  m = 1 - &citeBox->citeMn;
+  m = 1 - &(citeObj.citeMn);
+  m = &citeObj.citeMn - 1;
+  m = &citeBox->citeMn - 1;
+  m = &(citeObj.citeMn) - 1;
+  m = (&(citeObj.citeMn)) - 1;
+  m = &citeRow[0].citeMn - 1;
+  m = m - &citeAn;
+  m -= &citeAn;
+  m -= &citeObj.citeMn;
+  m -= &citeBox->citeMn;
+  m -= &citeRow[0].citeMn;
+  m -= &citeGrid[0][0].citeMn;
+  m -= &(citeAn);
+  m -= &(citeObj.citeMn);
+  m -= &(citeBox->citeMn);
+  m -= (&citeAn);
+  m -= (&citeObj.citeMn);
+  m -= (&(citeAn));
+  m -= &&citeAn;
+  m -= (citeAn);
+  m = 1 - &citeAn - 1;
+  m = &citeAn - 1 - 1;
+  m = 1 - &(citeAn) - 1 - 1;
+  m = m & (citeAn) + 1;
+  m = 1 - &citeObj.citeMn - 1;
+  m = &citeObj.citeMn - 1 - 1;
+  m = 1 - &(citeObj.citeMn) - 1 - 1;
+  m = citeObj.citeMb[0] + 1;
+  m = citeBox->citeMb[0] + 1;
+  q = &citeObj.citeMb[0] + 1;
+  q = &(citeObj.citeMb[0]) + 1;
+  q = &(citeBox->citeMb[0]) + 1;
+  m = 1 - &(citeObj.citeMb[0]) - 1;
+  q = 1 + &(citeObj.citeMb[0]) + 1;
+  q = &(citeObj.citeMb[0][0][0][0][0]) + 1;
+  m = &(citeObj.citeMb[0][0][0][0][0][0]) + 1;
+  m = &&(citeObj.citeMb[0]) + 1;
+  m = m & (citeObj.citeMb[0]) + 1;
+  m = citeObj.citeIn.citeInN + 1;
+  m = citeBox->citeIn.citeInN + 1;
+  q = &citeObj.citeIn.citeInN + 1;
+  q = &citeBox->citeIn.citeInN + 1;
+  m = 1 - &citeObj.citeIn.citeInN - 1;
+  q = &(citeObj.citeIn.citeInN) + 1;
+  q = &(citeBox->citeIn.citeInN) + 1;
+  m = 1 - &(citeObj.citeIn.citeInN) - 1;
+  m = &citeObj.citeIn.citeInN.citeInN + 1;
+  m = &(citeObj.citeIn.citeInN.citeInN) + 1;
+  m = &&citeObj.citeIn.citeInN + 1;
+  m = m & citeObj.citeIn.citeInN + 1;
+  m = m & (citeObj.citeIn.citeInN) + 1;
+  m = citeObj.citeIns[0].citeInN + 1;
+  q = &citeObj.citeIns[0].citeInN + 1;
+  q = &citeBox->citeIns[0].citeInN + 1;
+  q = &(citeObj.citeIns[0].citeInN) + 1;
+  m = m & citeObj.citeIns[0].citeInN + 1;
+  m = 1 - &citeBox->citeMn - 1;
+  m = 1 - &&citeAn - 1;
+  m = &&citeAn - 1 - 1;
+  m = &(citeAn) - 1 - 1;
+  m = (&citeAn) - 1 - 1;
+  m = (&citeObj.citeMn) - 1 - 1;
+  m = &(citeObj.citeMn) - 1 - 1;
+  m = (citeAn) - 1 - 1;
+  m = &citeAn - 1 - 1 - 1 - 1 - 1;
+  m = &citeAn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = (&citeAn) - 1 - 1 - 1 - 1 - 1;
+  m = (&citeAn) - 1 - 1 - 1 - 1 - 1 - 1;
+  m = (&citeObj.citeMn) - 1 - 1 - 1 - 1 - 1;
+  m = (&citeObj.citeMn) - 1 - 1 - 1 - 1 - 1 - 1;
+  m = &citeObj.citeMn - 1 - 1 - 1 - 1 - 1;
+  m = &(citeAn) - 1 - 1 - 1 - 1 - 1;
+  m = &(citeObj.citeMn) - 1 - 1 - 1 - 1 - 1;
+  m = &&citeAn - 1 - 1 - 1 - 1 - 1;
+  m = 1 - &citeAn - 1 - 1 - 1 - 1;
+  m = 1 - &citeAn - 1 - 1 - 1 - 1 - 1;
+  m = 1 - &citeAn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = 1 - &citeObj.citeMn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = 1 - &&citeAn - 1 - 1 - 1 - 1 - 1;
+  m = 1 - 1 - &citeAn - 1 - 1 - 1 - 1 - 1;
+  m = 1 - 1 - &citeAn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = 1 - 1 - &citeObj.citeMn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = 1 - 1 - &&citeAn - 1 - 1 - 1 - 1 - 1;
+  m = 1 - &&citeAn;
+  m = &citeAn - q;
+  m = m & citeObj.citeMn - 1;
+  m = citeAn++ & citeObj.citeMn + 1;
+  q = (&citeObj.citeMn) + 1;
+  q = 1 + (&citeObj.citeMn);
+  q = (&citeBox->citeMn) + 1;
+  q = 1 + (&citeBox->citeMn);
+  q = ((&citeObj.citeMn)) + 1;
+  q = (&citeRow[0].citeMn) + 1;
+  q = 1 + (&citeRow[0].citeMn);
+  q = (&citeGrid[0][0].citeMn) + 1;
+  m = (m & citeObj.citeMn) + 1;
+  q = (&(citeObj.citeMn)) + 1;
+  q = 1 + (&(citeObj.citeMn));
+  q = (&(citeBox->citeMn)) + 1;
+  q = (&(citeAn)) + 1;
+  q = 1 + (&(citeAn));
+  q = (&(citeRow[0].citeMn)) + 1;
+  m = (m & (citeObj.citeMn)) + 1;
+  m = (&&citeAn) + 1;
+  q = &citeAn + 1;
+  q = &citeAn + 1 + 1;
+  q = &citeAn + 1 - 1;
+  q = &citeAn - 1 + 1;
+  q = 1 + &citeAn + 1;
+  q = 1 + &citeAn - 1;
+  q = (&citeAn) + 1 + 1;
+  q = &(citeAn) + 1 + 1;
+  q = &citeObj.citeMn + 1 + 1;
+  q = &&citeAn + 1;
+  q = m + &citeAn;
+  m += &citeAn;
+  m += &citeObj.citeMn;
+  m += &citeBox->citeMn;
+  m += &citeRow[0].citeMn;
+  m += &citeGrid[0][0].citeMn;
+  m += &(citeAn);
+  m += &(citeObj.citeMn);
+  m += &(citeBox->citeMn);
+  m += (&citeAn);
+  m += (&citeObj.citeMn);
+  m += (&(citeAn));
+  m += &&citeAn;
+  m += (citeAn);
+  m += &citeAn + 1;
+  m += &citeAn - 1;
+  m += &citeObj.citeMn + 1;
+  m += &citeObj.citeMn - 1;
+  m += &citeBox->citeMn + 1;
+  m += &(citeAn) + 1;
+  m += (&citeAn) + 1;
+  m += 1 + &citeAn;
+  m += 1 - &citeAn;
+  m += &&citeAn + 1;
+  m += (citeAn) + 1;
+  m -= &citeAn + 1;
+  m -= &citeAn - 1;
+  m -= &citeObj.citeMn + 1;
+  m -= &citeObj.citeMn - 1;
+  m -= &citeBox->citeMn + 1;
+  m -= &(citeAn) + 1;
+  m -= (&citeAn) + 1;
+  m -= 1 + &citeAn;
+  m -= 1 - &citeAn;
+  m -= &&citeAn + 1;
+  m -= (citeAn) + 1;
+  q = (1 + &citeAn) + 1;
+  q = (1 + &citeAn) - 1;
+  q = (&citeAn + 1) + 1;
+  q = (&citeAn - 1) + 1;
+  q = (1 - &citeAn) + 1;
+  q = (1 - &citeAn) - 1;
+  q = (&citeObj.citeMn + 1) + 1;
+  q = (1 + &citeObj.citeMn) + 1;
+  q = (1 - &citeObj.citeMn) + 1;
+  q = (&&citeAn + 1) + 1;
+  q = (citeAn + 1) + 1;
+  m += (1 + &citeAn);
+  m += (&citeAn + 1);
+  m += (1 - &citeAn);
+  m += (&&citeAn + 1);
+  q = &citeBox->citeMn + 1 + 1;
+  q = &citeRow[0].citeMn + 1 + 1;
+  m = &citeObj.citeMn - 1 - 1 - 1 - 1 - 1 - 1;
+  m = citeObj.citeMn + 1 + 1;
+  (void)q;
+  (void)m;
+}
+void knownZero(void) {
+  int z;
+  int n;
+  int a;
+  int big;
+  int s;
+  z = 0;
+  n = 1;
+  a = z;
+  n = n / z;
+  n = n % a;
+  big = 64;
+  s = 1;
+  s = s << big;
+  (void)n;
+  (void)s;
+}
+void folded(void) {
+  int n;
+  int x;
+  int s;
+  int c;
+  n = 1;
+  n = n - 1;
+  x = 1;
+  x = x / n;
+  c = 60;
+  c = c + 4;
+  s = 1;
+  s = s << c;
+  (void)x;
+  (void)s;
+}
+void knownCtrl(void) {
+  int n;
+  n = 0;
+  if (n) {
+    n = 1;
+  }
+}
+void knownAdd(void) {
+  int n;
+  n = 1;
+  if ((n + 1)) {
+    n = 0;
+  }
+}
+void knownMul(void) {
+  int z;
+  int n;
+  z = 2;
+  z = z * 3;
+  if ((z * 1)) {
+    z = 0;
+  }
+  z = 0;
+  z = z * 4;
+  n = 1 / z;
+  n = 8;
+  n = n / 2;
+  n = n % 3;
+  if (n) {
+    n = 0;
+  }
+}
+void knownTilde(int m) {
+  int n;
+  int z;
+  int x;
+  int a;
+  int b;
+  n = 1;
+  if ((~n)) {
+    n = 0;
+  }
+  if (~m) {
+    n = 2;
+  }
+  z = ~0;
+  n = z + 1;
+  x = 1 / n;
+  z = ~1;
+  if (z) {
+    z = 0;
+  }
+  a = 1;
+  b = 2;
+  n = ~(a + b);
+  n = n + 4;
+  x = 1 / n;
+  a = 0;
+  if ((~(a + 0))) {
+    n = 0;
+  }
+  a = 0;
+  n = ~~a;
+  x = 1 / n;
+  a = 1;
+  n = ~~a;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  if ((~~a)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownBang(int m) {
+  int z;
+  int n;
+  int x;
+  int a;
+  int b;
+  z = 0;
+  if ((!z)) {
+    z = 1;
+  }
+  z = 0;
+  n = !z;
+  n = n - 1;
+  x = 1 / n;
+  z = 0;
+  n = !z;
+  if (n) {
+    n = 0;
+  }
+  if (!m) {
+    n = 2;
+  }
+  a = 1;
+  b = 2;
+  n = !(a + b);
+  x = 1 / n;
+  a = 2;
+  b = 2;
+  n = !(a - b);
+  n = n - 1;
+  x = 1 / n;
+  a = 3;
+  if ((!(a - a))) {
+    n = 0;
+  }
+  z = 0;
+  n = !!z;
+  x = 1 / n;
+  z = 5;
+  n = !!z;
+  n = n - 1;
+  x = 1 / n;
+  z = 0;
+  if ((!!z)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownUpdate(void) {
+  int n;
+  int z;
+  int big;
+  n = 1;
+  n += 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n += 1 + 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n++;
+  if (n) {
+    n = 0;
+  }
+  z = 0;
+  n = 4;
+  n /= z;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n <<= 1;
+  if (n) {
+    n = 0;
+  }
+  big = 64;
+  n = 1;
+  n <<= big;
+  if (n) {
+    n = 0;
+  }
+}
+void knownCompoundZero(int n) {
+  int fresh;
+  int z;
+  n /= 0;
+  fresh %= 0;
+  z = 0;
+  n /= z;
+}
+void knownIncKeep(void) {
+  int b;
+  int c;
+  int x;
+  b = 1;
+  c = 0;
+  b++ + c;
+  x = 1 / c;
+  b = 1;
+  c = 0;
+  b-- - c;
+  x = 1 / c;
+  (void)x;
+}
+void knownChain(void) {
+  int n;
+  int z;
+  int x;
+  n = 1;
+  n = n + 1 + 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  if ((n + 1 + 1)) {
+    n = 0;
+  }
+  n = 1;
+  n = n + 1 + 1;
+  n = n - 1 - 1;
+  z = n - 1;
+  x = 1 / z;
+  n = 1;
+  n = n + 1 - 1;
+  n = n - 1;
+  x = 1 / n;
+  n = 2;
+  n = n * 3 * 4;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = n | 2 | 4;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = n ^ 1 ^ 1;
+  if (n) {
+    n = 0;
+  }
+  z = 0;
+  n = 8;
+  x = n / 2 / z;
+  if (x) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCmpStore(void) {
+  int a;
+  int b;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  n = a < b;
+  n = n - 1;
+  x = 1 / n;
+  n = a > b;
+  x = 1 / n;
+  n = a == b;
+  x = 1 / n;
+  n = a != b;
+  n = n - 1;
+  x = 1 / n;
+  n = a <= b;
+  n = n - 1;
+  x = 1 / n;
+  n = a >= b;
+  x = 1 / n;
+  if (a == b) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  n = a < b + 1;
+  n = n - 1;
+  x = 1 / n;
+  (void)x;
+}
+void knownCmpSum(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a + b < c;
+  x = 1 / n;
+  a = 5;
+  b = 2;
+  c = 1;
+  n = a < b + c;
+  x = 1 / n;
+  a = 2;
+  b = 3;
+  c = 4;
+  n = a * b == c + 2;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 4;
+  if (a + b < c) {
+    n = 0;
+  }
+  n = 1;
+  a = 1;
+  b = 4;
+  n = a << 1 < b;
+  n = n - 1;
+  x = 1 / n;
+  if (a << 1 < b) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  n = a < b & 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 4;
+  b = 1;
+  c = 2;
+  n = a & b < c;
+  x = 1 / n;
+  a = 2;
+  b = 2;
+  c = 1;
+  n = a == b & c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 2;
+  n = a & b == c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 4;
+  n = a << 1 < b & 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 1;
+  c = 2;
+  n = a < b | c;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  n = a < b ^ 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  if ((a < b & 1)) {
+    n = 0;
+  }
+  a = 4;
+  b = 1;
+  c = 2;
+  if ((a & b < c)) {
+    n = 0;
+  }
+  c = 0;
+  a = 4;
+  b = 1;
+  n = 1;
+  n = a / c < b & 1;
+  if (n) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  c = 1;
+  n = 1;
+  n = a < b && c;
+  if (n) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownAnd(int u) {
+  int n;
+  int m;
+  n = 1;
+  m = 0;
+  if ((n && m)) {
+    n = 0;
+  }
+  n = 1;
+  m = 0;
+  if (n || m) {
+    n = 0;
+  }
+  n = 1;
+  if (n && u) {
+    n = 0;
+  }
+  n = 1;
+  if (n && n++) {
+    n = 0;
+  }
+  n = 1;
+  m = 1;
+  n = n && m;
+  if (n) {
+    n = 0;
+  }
+}
+void knownDivChain(void) {
+  int n;
+  int z;
+  int x;
+  n = 8;
+  n = n / 2 / 2;
+  n = n - 1 - 1;
+  x = 1 / n;
+  n = 8;
+  if ((n / 2 / 2)) {
+    n = 0;
+  }
+  n = 7;
+  n = n % 4 % 2;
+  n = n - 1;
+  x = 1 / n;
+  z = 0;
+  n = 8;
+  x = n / 2 / z;
+  if (x) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownAndStore(void) {
+  int a;
+  int b;
+  int n;
+  int x;
+  a = 1;
+  b = 0;
+  n = a && b;
+  x = 1 / n;
+  n = a || b;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 0;
+  n = a || b || 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  n = a && b && 0;
+  x = 1 / n;
+  n = a && b + 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  if ((a && b && a)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownShiftChain(void) {
+  int n;
+  int big;
+  int x;
+  n = 1;
+  n = n << 1 << 2;
+  n = n - 8;
+  x = 1 / n;
+  n = 16;
+  n = n >> 1 >> 2;
+  n = n - 2;
+  x = 1 / n;
+  n = 1;
+  if ((n << 1 << 1)) {
+    n = 0;
+  }
+  big = 64;
+  n = 1;
+  x = n << 1 << big;
+  if (x) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownPrec(void) {
+  int a;
+  int b;
+  int c;
+  int d;
+  int n;
+  int x;
+  a = 2;
+  b = 3;
+  c = 4;
+  n = a + b * c;
+  n = n - 14;
+  x = 1 / n;
+  n = a * b + c;
+  n = n - 10;
+  x = 1 / n;
+  n = a - b * c;
+  n = n + 10;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a + -b * c;
+  n = n + 5;
+  x = 1 / n;
+  a = 8;
+  b = 2;
+  c = 3;
+  n = a / b + c;
+  n = n - 7;
+  x = 1 / n;
+  a = 7;
+  b = 4;
+  c = 1;
+  n = a % b + c;
+  n = n - 4;
+  x = 1 / n;
+  a = 2;
+  b = 3;
+  c = 4;
+  d = 5;
+  n = a + b * c - d;
+  n = n - 9;
+  x = 1 / n;
+  a = 8;
+  b = 2;
+  c = 3;
+  n = a / b * c;
+  n = n - 12;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  if ((a + b * c)) {
+    n = 0;
+  }
+  n = 1;
+  n = a + b << 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = a << 1 + b;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = a + b & c;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = a & 1 + c;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = a * (b + c);
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n += a * b;
+  if (n) {
+    n = 0;
+  }
+  c = 0;
+  x = a + b / c;
+  if (x) {
+    x = 0;
+  }
+  c = 0;
+  x = a / c + b;
+  if (x) {
+    x = 0;
+  }
+  if (a + b / c == 0) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCond(int u) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a ? b : c;
+  n = n - 2;
+  x = 1 / n;
+  a = 0;
+  n = a ? b : c;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 0;
+  n = a ? b : c;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  if ((a ? b : c)) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  c = 4;
+  n = a ? b + 1 : c;
+  n = n - 3;
+  x = 1 / n;
+  a = 0;
+  b = 2;
+  c = 4;
+  n = a ? b : c + 1;
+  n = n - 5;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a + b ? c : 1;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  n = a < b ? 3 : 4;
+  n = n - 3;
+  x = 1 / n;
+  a = 0;
+  b = 1;
+  n = a && b ? 4 : 5;
+  n = n - 5;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 4;
+  if ((a ? b + 1 : c)) {
+    n = 0;
+  }
+  c = 0;
+  a = 1;
+  b = 4;
+  n = 1;
+  n = a ? b / c : 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  n = u ? a : b;
+  if (n) {
+    n = 0;
+  }
+  a = 1;
+  b = 0;
+  c = 1;
+  n = a ? b : c ? 2 : 3;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  c = 2;
+  n = a ? b ? c : 3 : 4;
+  n = n - 2;
+  x = 1 / n;
+  a = 1;
+  b = 0;
+  c = 1;
+  if ((a ? b : c ? 2 : 3)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownShiftSum(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  int big;
+  a = 1;
+  b = 2;
+  n = a + b << 1;
+  n = n - 6;
+  x = 1 / n;
+  a = 3;
+  b = 1;
+  n = a << b + 1;
+  n = n - 12;
+  x = 1 / n;
+  a = 8;
+  b = 1;
+  n = a + b >> 1;
+  n = n - 4;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  if ((a + b << 1)) {
+    n = 0;
+  }
+  a = 3;
+  b = 1;
+  n = a << b & 1;
+  x = 1 / n;
+  a = 6;
+  b = 1;
+  n = a & 1 << b;
+  n = n - 2;
+  x = 1 / n;
+  big = 64;
+  a = 1;
+  b = 0;
+  x = a + b << big;
+  if (x) {
+    x = 0;
+  }
+  c = 0;
+  a = 4;
+  b = 1;
+  x = a + b / c << 1;
+  if (x) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownBitPrec(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  c = 1;
+  n = a | b & c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 4;
+  n = a ^ b & c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 4;
+  n = a | b ^ c;
+  n = n - 7;
+  x = 1 / n;
+  a = 3;
+  b = 1;
+  c = 4;
+  n = a & b | c;
+  n = n - 5;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 1;
+  if ((a | b & c)) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  c = 1;
+  n = a + b | c;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  n = a & b << 1;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  n = a | b << 1;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  n = a ^ b << 1;
+  n = n - 3;
+  x = 1 / n;
+  a = 3;
+  b = 1;
+  if ((a & b << 1)) {
+    n = 0;
+  }
+  a = 1;
+  b = 3;
+  if ((a << 1 & b)) {
+    n = 0;
+  }
+  a = 1;
+  b = 2;
+  c = 1;
+  if ((a + b | c)) {
+    n = 0;
+  }
+  c = 0;
+  a = 4;
+  b = 1;
+  n = 1;
+  n = a & b / c;
+  if (n) {
+    n = 0;
+  }
+  a = 1;
+  b = 1;
+  n = 1;
+  n = a & 1 << b + 63;
+  if (n) {
+    n = 0;
+  }
+  a = 0;
+  b = 2;
+  c = 4;
+  n = a && b | c;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a < b && c;
+  n = n - 1;
+  x = 1 / n;
+  a = 2;
+  b = 1;
+  n = a & 1 && b;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  n = a << 1 && b;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 0;
+  n = a + b && c;
+  x = 1 / n;
+  a = 0;
+  b = 2;
+  c = 4;
+  n = a || b | c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 1;
+  if (a < b && c) {
+    n = 0;
+  }
+  a = 0;
+  b = 2;
+  c = 4;
+  if (a && b | c) {
+    n = 0;
+  }
+  c = 0;
+  a = 4;
+  b = 1;
+  n = 1;
+  n = a / c && b;
+  if (n) {
+    n = 0;
+  }
+  a = 0;
+  b = 0;
+  c = 1;
+  n = a && b || c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 0;
+  c = 0;
+  n = a || b && c;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 0;
+  c = 1;
+  if (a && b || c) {
+    n = 0;
+  }
+  a = 1;
+  b = 0;
+  c = 0;
+  if (a || b && c) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownShift(void) {
+  int n;
+  n = 1;
+  n = n << 3;
+  if (n) {
+    n = 0;
+  }
+  n = 8;
+  n = n >> 1;
+  if ((n << 1)) {
+    n = 0;
+  }
+  n = -1;
+  n = n << 1;
+  if (n) {
+    n = 0;
+  }
+}
+void knownBit(int m) {
+  int n;
+  n = 7;
+  if ((n & 1)) {
+    n = 0;
+  }
+  n = 1;
+  n = n | 2;
+  n = n ^ 1;
+  if (n) {
+    n = 0;
+  }
+  n = 1;
+  if (n & m) {
+    n = 4;
+  }
+}
+void knownParen(void) {
+  int n;
+  int z;
+  n = 1;
+  n = (n + 1);
+  z = (-n);
+  if (z) {
+    z = 0;
+  }
+}
+void knownGroup(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = (a + b) * c;
+  n = n - 9;
+  x = 1 / n;
+  a = 2;
+  b = 3;
+  c = 4;
+  n = a * (b + c);
+  n = n - 14;
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  n = (a << 1) + b;
+  n = n - 3;
+  x = 1 / n;
+  a = 2;
+  b = 3;
+  c = 2;
+  n = (a & b) == c;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  if (((a + b) * c)) {
+    n = 0;
+  }
+  c = 0;
+  a = 1;
+  b = 2;
+  n = 1;
+  n = (a + b) / c;
+  if (n) {
+    n = 0;
+  }
+  a = 4;
+  b = 5;
+  n = (a, b);
+  n = n - 5;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a + (b, c);
+  n = n - 4;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  if ((a, b)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownAssign(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  n = (a = 4) + b;
+  n = n - 6;
+  x = 1 / n;
+  a = a - 4;
+  x = 1 / a;
+  a = 1;
+  b = 3;
+  n = a = b;
+  n = n - 3;
+  x = 1 / n;
+  a = a - 3;
+  x = 1 / a;
+  a = 0;
+  if ((a = 0)) {
+    n = 0;
+  }
+  c = 0;
+  a = 5;
+  n = 5;
+  n = a = 1 / c;
+  if (n) {
+    x = 0;
+  }
+  if (a) {
+    x = 0;
+  }
+  a = 1;
+  n = 0 ? (a = 0) : 1;
+  n = n - 1;
+  x = 1 / n;
+  n = a - 1;
+  x = 1 / n;
+  a = 1;
+  b = 0;
+  c = 7;
+  n = a ? b = 4 : c;
+  n = n - 4;
+  x = 1 / n;
+  n = b;
+  x = 1 / n;
+  a = 0;
+  b = 0;
+  n = a ? b = 4 : 7;
+  n = n - 7;
+  x = 1 / n;
+  n = b;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 3;
+  n = a ? b, c : 0;
+  n = n - 3;
+  x = 1 / n;
+  a = 1;
+  b = 0;
+  c = 7;
+  if ((a ? b = 4 : c)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownCompound(void) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 2;
+  b = 3;
+  n = 10;
+  n += a + b;
+  n = n - 15;
+  x = 1 / n;
+  n = 10;
+  n += a * b;
+  n = n - 16;
+  x = 1 / n;
+  a = 4;
+  b = 1;
+  n = (a += b + 1);
+  n = n - 6;
+  x = 1 / n;
+  a = a - 6;
+  x = 1 / a;
+  a = 2;
+  n = 10;
+  n += a += 1;
+  n = n - 13;
+  x = 1 / n;
+  a = a - 3;
+  x = 1 / a;
+  n = 1;
+  a = 2;
+  n <<= a + 1;
+  n = n - 8;
+  x = 1 / n;
+  n = 8;
+  c = 0;
+  n /= c + 0;
+  if (n) {
+    x = 0;
+  }
+  n = 1;
+  a = 60;
+  b = 4;
+  n <<= a + b;
+  if (n) {
+    x = 0;
+  }
+  n = 3;
+  if ((n += 0)) {
+    n = 0;
+  }
+  (void)x;
+}
+void knownCmpChain(int u) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = a < b < c;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 0;
+  c = 0;
+  n = a == b == c;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 1;
+  n = a < b == c;
+  n = n - 1;
+  x = 1 / n;
+  a = 2;
+  b = 3;
+  c = 1;
+  n = a == b < c;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  if ((a < b < c)) {
+    x = 0;
+  }
+  a = 0;
+  b = 0;
+  c = 0;
+  if ((a == b == c)) {
+    x = 0;
+  }
+  a = 1;
+  b = 3;
+  n = 1;
+  n = a < b < u;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCmpBit(int u) {
+  int a;
+  int b;
+  int c;
+  int d;
+  int n;
+  int x;
+  a = 2;
+  b = 1;
+  d = 3;
+  n = a < b & 1 < d;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = a < b < c & 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  d = 0;
+  n = a == b & 1 == d;
+  x = 1 / n;
+  a = 2;
+  b = 1;
+  d = 3;
+  if ((a < b & 1 < d)) {
+    x = 0;
+  }
+  a = 2;
+  b = 1;
+  n = 1;
+  n = a < b & 1 < u;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCmpLogic(int u) {
+  int a;
+  int b;
+  int c;
+  int d;
+  int n;
+  int x;
+  a = 1;
+  b = 3;
+  c = 2;
+  d = 1;
+  n = a < b < c && d;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 3;
+  c = 1;
+  d = 2;
+  n = a && b < c < d;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  d = 0;
+  n = a < b < c || d;
+  n = n - 1;
+  x = 1 / n;
+  a = 0;
+  b = 1;
+  c = 0;
+  d = 2;
+  n = a || b < c < d;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = a < b < c ? 4 : 5;
+  n = n - 4;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 0;
+  n = a < b < c ? 4 : 5;
+  n = n - 5;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  d = 1;
+  if ((a < b < c && d)) {
+    x = 0;
+  }
+  a = 1;
+  b = 3;
+  c = 2;
+  if ((a < b < c ? 4 : 5)) {
+    x = 0;
+  }
+  a = 1;
+  b = 3;
+  c = 2;
+  n = 1;
+  n = a < b < c && u;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCmpTerm(int u) {
+  int a;
+  int b;
+  int c;
+  int d;
+  int e;
+  int n;
+  int x;
+  a = 1;
+  b = 1;
+  c = 1;
+  d = 1;
+  e = 2;
+  n = a + b < c + d < e;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 4;
+  c = 0;
+  n = a << 1 < b < c;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = !(a < b < c);
+  x = 1 / n;
+  a = 1;
+  b = 1;
+  c = 1;
+  d = 1;
+  e = 2;
+  if ((a + b < c + d < e)) {
+    x = 0;
+  }
+  a = 1;
+  b = 3;
+  c = 2;
+  if ((!(a < b < c))) {
+    x = 0;
+  }
+  a = 1;
+  b = 1;
+  c = 1;
+  d = 1;
+  n = 1;
+  n = a + b < c + d < u;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownAndAssign(void) {
+  int a;
+  int b;
+  int n;
+  int x;
+  a = 1;
+  b = 0;
+  n = a && (b = 1);
+  n = n - 1;
+  x = 1 / n;
+  b = b - 1;
+  x = 1 / b;
+  a = 0;
+  b = 7;
+  n = a || (b = 2);
+  n = n - 1;
+  x = 1 / n;
+  b = b - 2;
+  x = 1 / b;
+  a = 1;
+  b = 0;
+  if ((a && (b = 3))) {
+    x = 0;
+  }
+  a = 1;
+  b = 0;
+  n = 5;
+  n = a && b = 1;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownCmpShift(int u) {
+  int a;
+  int b;
+  int c;
+  int n;
+  int x;
+  a = 1;
+  b = 2;
+  c = 1;
+  n = a < b < c << 1;
+  n = n - 1;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = (a < b < c) << 1;
+  n = n - 2;
+  x = 1 / n;
+  a = 1;
+  b = 3;
+  c = 2;
+  n = 10;
+  n += a < b < c;
+  n = n - 11;
+  x = 1 / n;
+  a = 1;
+  b = 2;
+  c = 1;
+  if ((a < b < c << 1)) {
+    x = 0;
+  }
+  a = 1;
+  b = 3;
+  c = 2;
+  if (((a < b < c) << 1)) {
+    x = 0;
+  }
+  a = 1;
+  b = 2;
+  n = 1;
+  n = a < b < u << 1;
+  if (n) {
+    x = 0;
+  }
+  (void)x;
+}
+void knownParenDiv(void) {
+  int a;
+  int b;
+  int n;
+  int x;
+  int y;
+  n = 0;
+  x = 1;
+  x = (1 / n);
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  x = 1;
+  x = 1 / (n);
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  x = 1;
+  x = 1 / ((n));
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  x = 1;
+  x = 1 / +n;
+  if (x) {
+    x = 0;
+  }
+  a = 1;
+  b = -1;
+  x = 1;
+  x = 1 / (a + b);
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  x = 1;
+  x = 2 % (n);
+  if (x) {
+    x = 0;
+  }
+  n = 2;
+  x = (8 / n);
+  x = x - 4;
+  y = 1 / x;
+  a = 1;
+  b = 1;
+  x = 1 / (a + b);
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  x = 1;
+  x = sizeof(1 / n);
+  if (x) {
+    x = 0;
+  }
+  n = 0;
+  if (1 / n) {
+    x = 0;
+  }
+  (void)x;
+  (void)y;
+}
+void knownDivTerm(void) {
+  int a;
+  int n;
+  int x;
+  int y;
+  a = 0;
+  x = 1;
+  x = 1 / (a << 2);
+  if (x) {
+    x = 0;
+  }
+  a = 1;
+  n = 0;
+  x = 1;
+  x = 1 / (a, n);
+  if (x) {
+    x = 0;
+  }
+  a = 1;
+  x = 1;
+  x = 1 / (a ? 0 : 1);
+  if (x) {
+    x = 0;
+  }
+  a = 0;
+  x = 1 / (a ? 0 : 1);
+  x = x - 1;
+  y = 1 / x;
+  (void)x;
+  (void)y;
+}
+void knownShiftParen(void) {
+  int big;
+  int neg;
+  int a;
+  int n;
+  int x;
+  big = 64;
+  neg = -1;
+  n = 1;
+  n = n << (big);
+  if (n) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  n = n << ((big));
+  if (n) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  n = n << +big;
+  if (n) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  x = 1;
+  x = (n << big);
+  if (x) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  n <<= (big);
+  if (n) {
+    x = 0;
+  }
+  neg = -1;
+  n = 1;
+  n = n << (neg);
+  if (n) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  n = n << big + 0;
+  if (n) {
+    x = 0;
+  }
+  big = 64;
+  n = 1;
+  n = n << (big + 0);
+  if (n) {
+    x = 0;
+  }
+  a = 1;
+  n = 1;
+  n = n << (a);
+  n = n - 2;
+  x = 1 / n;
+  n = 1;
+  big = 64;
+  if (n << (big)) {
+    x = 0;
+  }
+  n = n << (64);
+  n = n << ((64));
+  n = n << (1);
+  n = n << (64 + 0);
+  n = n << (-1);
+  n = n << (+64);
+  n = n << (-(64));
+  n = n << -(64);
+  n = n << (+1);
+  (void)x;
+}
+void knownNeg(int m) {
+  int n;
+  int z;
+  n = 2;
+  if ((-n)) {
+    n = 1;
+  }
+  n = 2;
+  z = -n;
+  if (z) {
+    z = 0;
+  }
+  if (-m) {
+    n = 3;
+  }
+}
+void nullCopy(void) {
+  int *p;
+  int *q;
+  p = NULL;
+  q = p;
+  *q = 1;
+}
+void arrArith(void) {
+  int arrBuf[4];
+  int *q;
+  q = arrBuf + 1;
+  q = arrBuf[0] + 1;
+  (void)q;
 }
 int sameDef(void) { return 0; }
 int sameDef(void) { return 1; }
@@ -596,11 +3248,26 @@ void readAddr(void) {
   int *q;
   q = &i;
 }
+void readCopy(void) {
+  int i;
+  int n;
+  int m;
+  n = i;
+  m = n;
+}
 void freePlain(void) {
   int *p;
   p = 0;
   free(p);
   *p = 1;
+}
+void freeCopy(void) {
+  int *p;
+  int *q;
+  p = 0;
+  free(p);
+  q = p;
+  *q = 1;
 }
 void freeKept(void) {
   int *p;
@@ -625,8 +3292,526 @@ int *keeps(void) {
 int *leakArg(int x) {
   return &x;
 }
+int *heldAddr(void) {
+  int slot;
+  int *slotP;
+  int *slotQ;
+  slotP = &slot;
+  slotQ = slotP;
+  return slotQ;
+}
 int *fieldOk(struct Box *obj) {
   return &obj->n;
+}
+int *fieldLocal(void) {
+  struct Box box;
+  return &box.n;
+}
+int *fieldMemSub(void) {
+  struct Box box;
+  return &box.n[0];
+}
+int *fieldMemSub2(void) {
+  struct Box box;
+  return &box.n.m[0];
+}
+int *fieldMemSubParen(void) {
+  struct Box box;
+  return &(box.n[0]);
+}
+int *fieldMemSub5(void) {
+  struct Box box;
+  return &box.n[0][1][2][3][4];
+}
+int *fieldMemSub6(void) {
+  struct Box box;
+  return &box.n[0][1][2][3][4][5];
+}
+int *fieldMemSubKept(void) {
+  static struct Box box;
+  return &box.n[0];
+}
+int *fieldMemSubArrow(struct Box *box) {
+  return &box->n[0];
+}
+int *fieldMemSub3(void) {
+  struct Box box;
+  return &box.n.m.m[0];
+}
+int *fieldParamSub(struct Box box) {
+  return &box.n[0];
+}
+int *heldMemSub(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0];
+  return p;
+}
+int *fieldSubMem(void) {
+  struct Box box;
+  return &box.n[0].m;
+}
+int *fieldSubMem2(void) {
+  struct Box box;
+  return &box.n.m[0].k;
+}
+int *fieldSubMemParen(void) {
+  struct Box box;
+  return &(box.n[0].m);
+}
+int *heldSubMem(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0].m;
+  return p;
+}
+int *fieldSubMemMore(void) {
+  struct Box box;
+  return &box.n[0].m.m;
+}
+int *fieldSubMemMoreParen(void) {
+  struct Box box;
+  return &(box.n[0].m.m);
+}
+int *heldSubMemMore(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0].m.m;
+  return p;
+}
+int *fieldSubMemMore3(void) {
+  struct Box box;
+  return &box.n[0].m.m.k;
+}
+int *fieldSubMemMoreKept(void) {
+  static struct Box box;
+  return &box.n[0].m.m;
+}
+int *fieldSubTail(void) {
+  struct Box box;
+  return &box.n[0].m[0];
+}
+int *fieldSubTail2(void) {
+  struct Box box;
+  return &box.n[0].m.m[0];
+}
+int *fieldSubTailParen(void) {
+  struct Box box;
+  return &(box.n[0].m[0]);
+}
+int *fieldSubTail5(void) {
+  struct Box box;
+  return &box.n[0].m[0][1][2][3][4];
+}
+int *fieldSubTail6(void) {
+  struct Box box;
+  return &box.n[0].m[0][1][2][3][4][5];
+}
+int *fieldSubTailMem(void) {
+  struct Box box;
+  return &box.n[0].m[0].k;
+}
+int *fieldSubTailMemParen(void) {
+  struct Box box;
+  return &(box.n[0].m[0].k);
+}
+int *heldSubTailMem(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0].m[0].k;
+  return p;
+}
+int *fieldSubTailMem2(void) {
+  struct Box box;
+  return &box.n[0].m[0].k.k;
+}
+int *fieldSubTailMem2Paren(void) {
+  struct Box box;
+  return &(box.n[0].m[0].k.k);
+}
+int *heldSubTailMem2(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0].m[0].k.k;
+  return p;
+}
+int *fieldSubTailMem3(void) {
+  struct Box box;
+  return &box.n[0].m[0].k.k.z;
+}
+int *fieldSubTailMem2Kept(void) {
+  static struct Box box;
+  return &box.n[0].m[0].k.k;
+}
+int *fieldSubTailMemKept(void) {
+  static struct Box box;
+  return &box.n[0].m[0].k;
+}
+int *fieldSubTailKept(void) {
+  static struct Box box;
+  return &box.n[0].m[0];
+}
+int *heldSubTail(void) {
+  struct Box box;
+  int *p;
+  p = &box.n[0].m[0];
+  return p;
+}
+int *fieldSubMemKept(void) {
+  static struct Box box;
+  return &box.n[0].m;
+}
+int *fieldParam(struct Box box) {
+  return &box.n;
+}
+int *fieldParen(void) {
+  struct Box box;
+  return &(box.n);
+}
+int *fieldKept(void) {
+  static struct Box box;
+  return &box.n;
+}
+int *fieldElem(void) {
+  int a[2];
+  return &a[0];
+}
+int *fieldElemParen(void) {
+  int a[2];
+  return &(a[0]);
+}
+int *fieldElemIx(void) {
+  int a[2];
+  int i;
+  i = 0;
+  return &a[i];
+}
+int *fieldRow(void) {
+  int row[2][3];
+  return &row[0];
+}
+int *fieldPtrElem(void) {
+  int x;
+  int *p;
+  p = &x;
+  return &p[0];
+}
+int *fieldElemKept(void) {
+  static int a[2];
+  return &a[0];
+}
+int *fieldElemParam(int a[2]) {
+  return &a[0];
+}
+int *fieldElemTwo(void) {
+  int a[2][3];
+  return &a[0][1];
+}
+int *fieldElem3(void) {
+  int a[2][3][4];
+  return &a[0][1][2];
+}
+int *fieldElem5(void) {
+  int a[2][3][4][5][6];
+  return &a[0][1][2][3][4];
+}
+int *fieldElem6(void) {
+  int a[2][3][4][5][6][7];
+  return &a[0][1][2][3][4][5];
+}
+int *heldElem2(void) {
+  int a[2][3];
+  int *p;
+  p = &a[0][1];
+  return p;
+}
+int *fieldElemMem(void) {
+  struct Box a[2];
+  return &a[0].n;
+}
+int *heldElemMem(void) {
+  struct Box a[2];
+  int *p;
+  p = &a[0].n;
+  return p;
+}
+int *fieldElemMem2(void) {
+  struct Box a[2];
+  return &a[0].n.m;
+}
+int *fieldElemMem2Paren(void) {
+  struct Box a[2];
+  return &(a[0].n.m);
+}
+int *heldElemMem2(void) {
+  struct Box a[2];
+  int *p;
+  p = &a[0].n.m;
+  return p;
+}
+int *fieldElemMem3(void) {
+  struct Box a[2];
+  return &a[0].n.m.m;
+}
+int *heldElemMem3(void) {
+  struct Box a[2];
+  int *p;
+  p = &a[0].n.m.m;
+  return p;
+}
+int *fieldElemMemKept(void) {
+  static struct Box a[2];
+  return &a[0].n.m;
+}
+int *heldElem(void) {
+  int a[2];
+  int *p;
+  p = &a[0];
+  return p;
+}
+int *heldElemCopy(void) {
+  int a[2];
+  int *p;
+  int *q;
+  p = &a[0];
+  q = p;
+  return q;
+}
+int *heldPtrElem(void) {
+  int x;
+  int *p;
+  int *q;
+  p = &x;
+  q = &p[0];
+  return q;
+}
+int *heldParen(void) {
+  int x;
+  int *p;
+  p = &(x);
+  return p;
+}
+int *heldParenWrap(void) {
+  int x;
+  int *p;
+  p = (&x);
+  return p;
+}
+int *heldParenMem(void) {
+  struct Box box;
+  int *p;
+  p = &(box.n);
+  return p;
+}
+int *heldParenElem(void) {
+  int a[2];
+  int *p;
+  p = &(a[0]);
+  return p;
+}
+int *heldParenCopy(void) {
+  int x;
+  int *p;
+  int *q;
+  p = &(x);
+  q = p;
+  return q;
+}
+int *heldCast(void) {
+  int x;
+  int *p;
+  p = (int *)&x;
+  return p;
+}
+int *heldCastElem(void) {
+  int a[2];
+  int *p;
+  p = (int *)&a[0];
+  return p;
+}
+int *heldCastInt(void) {
+  int x;
+  int *p;
+  x = 0;
+  p = (int)x;
+  return p;
+}
+int *retCast(void) {
+  int x;
+  return (int *)&x;
+}
+int *retCastElem(void) {
+  int a[2];
+  return (int *)&a[0];
+}
+int *retCastMem(void) {
+  struct Box box;
+  return (int *)&box.n;
+}
+int *retCastInt(void) {
+  int x;
+  x = 0;
+  return (int)x;
+}
+int *retCastArrow(struct Box *obj) {
+  return (int *)&obj->n;
+}
+int *parenLocal(void) {
+  int (x);
+  return &x;
+}
+int *parenLocalWrap(void) {
+  int ((x));
+  return &x;
+}
+int *parenArray(void) {
+  int (a)[2];
+  return &a[0];
+}
+int *parenStar(void) {
+  int (*p);
+  return &p;
+}
+int *parenStarOut(void) {
+  int *(p);
+  return &p;
+}
+int *parenArrObj(void) {
+  int (*p)[2];
+  return &p;
+}
+int *parenArrElem(void) {
+  int (*p)[2];
+  return &p[0];
+}
+int *parenFunc(void) {
+  int (f)(void);
+  return &f;
+}
+int *parenParam(int (x)) {
+  return &x;
+}
+int *parenParamWrap(int ((x))) {
+  return &x;
+}
+int *parenParamStar(int (*p)) {
+  return &p;
+}
+int *parenParamOut(int *(p)) {
+  return &p;
+}
+int *parenParamArr(int (a)[2]) {
+  return &a;
+}
+int *parenParamElem(int (a)[2]) {
+  return &a[0];
+}
+int *parenParamFn(int (f)(void)) {
+  return &f;
+}
+int *fpObj(void) {
+  int (*p)(void);
+  return &p;
+}
+int *fpObjWrap(void) {
+  int (*(p))(void);
+  return &p;
+}
+int *fpObjInner(void) {
+  int (*p)(int x);
+  return &x;
+}
+int *fpParam(int (*p)(void)) {
+  return &p;
+}
+int *fpParamInner(int (*p)(int x)) {
+  return &x;
+}
+int *parenInner(void) {
+  int (a[2]);
+  return &a[0];
+}
+int *parenInnerWrap(void) {
+  int ((a[2]));
+  return &a[0];
+}
+int *parenInnerStar(void) {
+  int (*a[2]);
+  return &a[0];
+}
+int *parenInnerParam(int (a[2])) {
+  return &a;
+}
+int *parenInnerElem(int (a[2])) {
+  return &a[0];
+}
+int *forObj(void) {
+  for (int x = 0;;) {
+    return &x;
+  }
+}
+int *forParen(void) {
+  for (int (x) = 0;;) {
+    return &x;
+  }
+}
+int *forArr(void) {
+  for (int a[2] = {0};;) {
+    return &a[0];
+  }
+}
+int *forKept(void) {
+  for (static int x = 0;;) {
+    return &x;
+  }
+}
+int *heldParenArrow(struct Box *obj) {
+  int *p;
+  p = &(obj->n);
+  return p;
+}
+int *fieldTwo(void) {
+  struct Box box;
+  return &box.n.m;
+}
+int *fieldThree(void) {
+  struct Box box;
+  return &box.n.m.m;
+}
+int *fieldKeptTwo(void) {
+  static struct Box box;
+  return &box.n.m;
+}
+int *heldField(void) {
+  struct Box box;
+  int *p;
+  p = &box.n;
+  return p;
+}
+int *heldFieldCopy(void) {
+  struct Box box;
+  int *p;
+  int *q;
+  p = &box.n;
+  q = p;
+  return q;
+}
+int *heldArrow(struct Box *obj) {
+  int *p;
+  p = &obj->n;
+  return p;
+}
+int *heldTwo(void) {
+  struct Box box;
+  int *p;
+  p = &box.n.m;
+  return p;
+}
+int *heldThree(void) {
+  struct Box box;
+  int *p;
+  p = &box.n.m.m;
+  return p;
 }
 void freeAddr(void) {
   int x;
@@ -650,10 +3835,12 @@ int aa(void) { return 1; }
 void closePlain(void) {
   FILE *fp;
   FILE *q;
+  FILE *r;
   int n;
   fp = 0;
   n = fclose(fp);
   q = fp;
+  r = q;
 }
 void closeKept(void) {
   FILE *fp;
@@ -665,9 +3852,11 @@ void closeKept(void) {
 void envStale(void) {
   const char *p;
   const char *q;
+  const char *r;
   p = getenv("A");
   getenv("B");
   q = p;
+  r = q;
 }
 void envKept(void) {
   const char *p;
@@ -676,7 +3865,33 @@ void envKept(void) {
 }
 void envMutable(void) {
   char * const raw;
+  char *copy;
   raw = getenv("A");
+  copy = raw;
+}
+void envSigned(void) {
+  signed char *envSig;
+  signed char *envSigCopy;
+  envSig = getenv("A");
+  envSigCopy = envSig;
+}
+void envSigQuietFn(void) {
+  const signed char *envSigQuiet;
+  envSigQuiet = getenv("A");
+}
+void envUnsFn(void) {
+  unsigned char *envUns;
+  unsigned char *envUnsCopy;
+  envUns = getenv("A");
+  envUnsCopy = envUns;
+}
+void envUnsQuietFn(void) {
+  const unsigned char *envUnsQuiet;
+  envUnsQuiet = getenv("A");
+}
+void envTwoFn(void) {
+  signed char **envTwo;
+  envTwo = getenv("A");
 }
 void takesTwo(int a, int b) {
   (void)a;
@@ -724,6 +3939,113 @@ void nullInt(void) {
 char *nullCast(void) {
   return (char *)0;
 }
+void nullTypedef(void) {
+  typedef int NullPlain;
+  NullPlain nullTdPlain;
+  nullTdPlain = 0;
+  typedef int *NullPtrTd;
+  NullPtrTd nullTdObj = 0;
+  nullTdObj = 0;
+  int nullTdKeep;
+  nullTdKeep = nullTdObj == 0;
+  nullTdKeep = 0 == nullTdObj;
+  nullTdObj = NULL;
+  nullTdObj = nullptr;
+  typedef int **NullDeep;
+  NullDeep nullTdDeep = 0;
+  typedef NullPtrTd NullAlias;
+  NullAlias nullTdAlias = 0;
+  typedef void (*NullFnTd)(void);
+  NullFnTd nullTdFn = 0;
+  NullPtrTd *nullTdStar = 0;
+  NullPtrTd nullTdCommaA, nullTdCommaB;
+  nullTdCommaB = 0;
+  NullPtrTd *nullLeadStar, nullAfterStar;
+  nullLeadStar = 0;
+  nullAfterStar = 0;
+  NullPlain *nullPlainStar = 0;
+  NullPtrTd nullCommaBase, *nullCommaStar;
+  nullCommaStar = 0;
+  NullPlain **nullTwoStar = 0;
+  NullPtrTd (*nullParenStar) = 0;
+  NullPtrTd *(nullParenName) = 0;
+  NullPtrTd (nullParenBare) = 0;
+  NullPtrTd ((*nullParenNest)) = 0;
+  int *(nullIntStarName) = 0;
+  NullPtrTd nullParenCommaA, (nullParenCommaB) = 0;
+  NullPlain (nullPlainBare) = 0;
+  int (nullIntBare) = 0;
+  NullPtrTd (nullParenArr)[4];
+  nullParenArr = 0;
+  int commaIntA, *commaIntB;
+  commaIntB = 0;
+  int *commaKwLead, commaKwPlain;
+  commaKwPlain = 0;
+  unsigned commaKwUnsA, *commaKwUnsB = 0;
+  const int commaKwConstA, *commaKwConstB = 0;
+  NullFnTd *nullFnStar = 0;
+  NullPtrTd const nullConstA, nullConstB;
+  nullConstB = 0;
+  NullPlain plainLead, plainAfter;
+  plainAfter = 0;
+  int *intLead, intAfter;
+  intAfter = 0;
+  {
+    typedef int *NullBlock;
+    NullBlock nullTdBlock = 0;
+  }
+  NullBlock nullTdGone = 0;
+  (NullEarly)0;
+  typedef int *NullEarly;
+  LateStar *nullLate = 0;
+  typedef int LateStar;
+  (NullPtrTd)0;
+  (const NullPtrTd)0;
+  (NullAlias)0;
+  (NullDeep)0;
+  (NullPlain)0;
+  (NullFnTd)0;
+  ((NullPtrTd))0;
+  ((const NullPtrTd))0;
+  ((NullAlias))0;
+  ((NullDeep))0;
+  (((NullPtrTd)))0;
+  ((NullPlain))0;
+  ((NullFnTd))0;
+  (nullTdObj) == 0;
+  nullCall(nullTdObj) == 0;
+  nullCall(nullTdObj) != 0;
+  nullCall(nullTdPlain, nullTdObj) == 0;
+  (nullCall)(nullTdObj) == 0;
+  nullCall((nullTdObj)) == 0;
+  sizeof(nullTdObj) == 0;
+  0 == (nullTdObj);
+  0 == (*nullTdObj);
+  0 != ((nullTdObj));
+  0 == *(nullTdObj);
+  0 == *nullTdObj;
+  0 == nullCall(nullTdObj);
+  0 == nullCall(*nullTdObj);
+  nullTdObj = (0);
+  nullTdObj == (0);
+  (0) == nullTdObj;
+  (0) != nullTdObj;
+  nullTdObj = ((0));
+  (NullPtrTd)(0);
+  (NullPtrTd)(1);
+  (NullPtrTd)(0 + 0);
+  nullTdObj = (1);
+  nullTdObj = (0 + 0);
+  nullCall(0) == nullTdObj;
+}
+void nullCommaParam(OneStar nullParA, nullParB) {
+  (void)nullParA;
+  nullParB = 0;
+}
+void nullCommaInt(int *nullIntLead, nullIntAfter) {
+  (void)nullIntLead;
+  nullIntAfter = 0;
+}
 void fnPtr(void) {
   void (*fp)(void);
   fp = (void (*)(void))0;
@@ -759,6 +4081,152 @@ void again(void) {
   int x;
   x = 1;
 }
+void againParen(void) {
+  int againPlain;
+  int (againPlain);
+}
+void listRepeat(void) {
+  int listPlain, listPlain;
+  int listFar, listNear, listFar;
+  int listStar, *listStar;
+  int *starBoth, *starBoth;
+  int listBound, listBound[2];
+  int arrBoth[2], arrBoth;
+  int arrPair[2];
+  int arrPair[2];
+  int starArr, *starArr[2];
+  int listFn, listFn(void);
+  int (listBoth), (listBoth);
+  int commaParen, (commaParen);
+  int *(commaOut), *(commaOut);
+  int (*commaStar), (*commaStar);
+  int ((commaWrap)), ((commaWrap));
+  int (commaArr)[2], (commaArr)[2];
+  int (commaIn[2]), (commaIn[2]);
+  int (commaFn)(void), (commaFn)(void);
+}
+void sameArgFn(int sameArg, int sameArg) {
+  (void)sameArg;
+}
+void sameArgWrap(int ((sameArgW)), int ((sameArgW))) {
+  (void)sameArgW;
+}
+void sameArgStar(int (*sameArgS), int (*sameArgS)) {
+  (void)sameArgS;
+}
+void sameArgOut(int *(sameArgO), int *(sameArgO)) {
+  (void)sameArgO;
+}
+void sameArgArr(int (sameArgA)[2], int (sameArgA)[2]) {
+  (void)sameArgA;
+}
+void sameArgIn(int (sameArgI[2]), int (sameArgI[2])) {
+  (void)sameArgI;
+}
+void sameArgMix(int sameArgM, int (sameArgM)) {
+  (void)sameArgM;
+}
+void sameArgFp(int (*sameFp)(void), int (*sameFp)(void)) {
+  (void)sameFp;
+}
+void sameArgProto(int sameArgP, int sameArgP);
+void sameArgFnDecl(int (sameArgFnName)(void), int (sameArgFnName)(void)) {
+  (void)sameArgFnName;
+}
+int (fileParenSame)(int fileParenA, int fileParenA);
+void parenSame(void) {
+  int (parenSameFn)(int parenSameA, int parenSameA);
+  int (*parenSameFp)(int parenSameB, int parenSameB);
+}
+struct MemDup {
+  int memA;
+  int memA;
+  int *memStar;
+  int *memStar;
+  int memArr[2];
+  int memArr[2];
+  int (memParen);
+  int (memParen);
+  int memList, memList;
+  unsigned memBit:1;
+  unsigned memBit:2;
+  int memOk;
+  int memOther;
+  struct {
+    int memNest;
+  } memBox;
+  int memNest;
+  int (*memFp)(int memP, int memP);
+};
+struct MemDup memDupUse;
+int listFile, listFile;
+void againWrap(void) {
+  int againWrapped;
+  int ((againWrapped));
+}
+void againStar(void) {
+  int againStarred;
+  int (*againStarred);
+}
+void againOut(void) {
+  int againOuter;
+  int *(againOuter);
+}
+void againArr(void) {
+  int againArray;
+  int (againArray)[2];
+}
+void againFn(void) {
+  int againFnName;
+  int (againFnName)(void);
+}
+int againFile;
+int (againFile);
+int extParen = 1;
+int (extParen) = 2;
+int extWrap = 1;
+int ((extWrap)) = 2;
+int extStar = 1;
+int (*extStar) = 2;
+int extOut = 1;
+int *(extOut) = 2;
+int extArr[2] = {0};
+int (extArr)[2] = {1};
+int extIn[2] = {0};
+int (extIn[2]) = {1};
+int extFnPlain(void) { return 0; }
+int (extFnPlain)(void) { return 1; }
+int extFnWrap(void) { return 0; }
+int ((extFnWrap))(void) { return 1; }
+int extFnIn(void) { return 0; }
+int (extFnIn(void)) { return 1; }
+int extFnDeep(void) { return 0; }
+int ((extFnDeep(void))) { return 1; }
+static int (extKept) = 1;
+int extKept = 2;
+extern int (extExtern);
+static int statParen = 1;
+static int (statParen) = 2;
+static int statWrap = 1;
+static int ((statWrap)) = 2;
+static int statStar = 1;
+static int (*statStar) = 2;
+static int statOut = 1;
+static int *(statOut) = 2;
+static int statArr[2] = {0};
+static int (statArr)[2] = {1};
+static int statIn[2] = {0};
+static int (statIn[2]) = {1};
+static int statTent;
+static int (statTent);
+static int statFn(void) { return 0; }
+static int (statFn)(void) { return 1; }
+static int statFnWrap(void) { return 0; }
+static int ((statFnWrap))(void) { return 1; }
+static int statFnIn(void) { return 0; }
+static int (statFnIn(void)) { return 1; }
+static int statFnDeep(void) { return 0; }
+static int ((statFnDeep(void))) { return 1; }
 void lateDecl(void) {
   n = 1;
   int n;
@@ -779,8 +4247,2124 @@ struct Dup {
 struct Dup dupUse;
 void envWrite(void) {
   const char *p;
+  const char *q;
   p = getenv("A");
   p[0] = 'x';
+  *p = 'x';
+  q = p;
+  q[0] = 'y';
+  *q = 'y';
+}
+struct EnvBox {
+  char *p;
+};
+struct EnvBox envBoxUse;
+void envMember(void) {
+  struct EnvBox box;
+  char *q;
+  char *r;
+  char *s;
+  char *s2;
+  char *s3;
+  box.p = getenv("A");
+  box.p[0] = 'x';
+  *box.p = 'y';
+  *(box.p) = 'q';
+  (box.p)[0] = 'r';
+  (*box.p) = 'i';
+  ((box.p)[0]) = 't';
+  (((box.p)[0])) = 'u';
+  ((*box.p)) = 'j';
+  ((box.p))[0] = 'a';
+  *((box.p)) = 'b';
+  q = box.p;
+  q[0] = 'z';
+  *q = 'z';
+  s = (box.p);
+  s[0] = 'm';
+  *s = 'm';
+  s2 = ((box.p));
+  s2[0] = 'c';
+  s3 = (*box.p);
+  s3[0] = 'n';
+  r = *box.p;
+  r[0] = 'n';
+  (box.p) = 0;
+  (box.p)[0] = 'p';
+  *(box.p) = 'p';
+  (*box.p) = 'k';
+  ((box.p)[0]) = 'f';
+  (((box.p))) = getenv("D");
+  (box.p)[0] = 'd';
+  *(box.p) = 'd';
+  ((box.p)) = getenv("C");
+  (box.p)[0] = 'h';
+  *(box.p) = 'h';
+  box.p = 0;
+  q = box.p;
+  q[0] = 'w';
+  *q = 'v';
+  box.p[0] = 'w';
+  *box.p = 'v';
+  (box.p) = getenv("B");
+  (box.p)[0] = 'g';
+  *box.p = 'g';
+  ((box.p)) = 0;
+  (box.p)[0] = 'c';
+}
+void envArrow(void) {
+  struct EnvBox box;
+  struct EnvBox *bp;
+  char *q;
+  char *s;
+  char *s2;
+  bp = &box;
+  bp->p = getenv("A");
+  bp->p[0] = 'x';
+  *bp->p = 'y';
+  (bp->p)[0] = 'a';
+  *(bp->p) = 'b';
+  (*bp->p) = 'i';
+  ((bp->p)[0]) = 't';
+  (((bp->p)[0])) = 'u';
+  ((*bp->p)) = 'j';
+  ((bp->p))[0] = 'c';
+  *((bp->p)) = 'd';
+  q = bp->p;
+  q[0] = 'q';
+  *q = 'q';
+  s = (bp->p);
+  s[0] = 'm';
+  *s = 'm';
+  s2 = ((bp->p));
+  s2[0] = 'e';
+  (bp->p) = 0;
+  (bp->p)[0] = 'p';
+  *(bp->p) = 'p';
+  (*bp->p) = 'k';
+  ((bp->p)[0]) = 'f';
+  bp = &box;
+  bp->p[0] = 'z';
+  q[0] = 'z';
+  (((bp->p))) = getenv("F");
+  (bp->p)[0] = 'd';
+  ((bp->p)) = getenv("E");
+  (bp->p)[0] = 'e';
+  *bp->p = 'e';
+  (bp->p) = getenv("B");
+  (bp->p)[0] = 'g';
+  *bp->p = 'g';
+  ((bp->p)) = 0;
+  (bp->p)[0] = 'c';
+}
+struct EnvIn {
+  char *p;
+};
+struct EnvNest {
+  struct EnvIn mid;
+};
+struct EnvDeep {
+  struct EnvNest nest;
+};
+struct EnvIn envInUse;
+struct EnvNest envNestUse;
+struct EnvDeep envDeepUse;
+void envNest(void) {
+  struct EnvNest box;
+  char *q;
+  char *r;
+  char *s;
+  char *s2;
+  box.mid.p = getenv("A");
+  box.mid.p[0] = 'x';
+  *box.mid.p = 'y';
+  q = box.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.mid.p)[0] = 'p';
+  *(box.mid.p) = 'p';
+  s = (box.mid.p);
+  s[0] = 's';
+  *s = 's';
+  (*box.mid.p) = 'k';
+  ((box.mid.p)[0]) = 'f';
+  ((box.mid.p))[0] = 'h';
+  *((box.mid.p)) = 'h';
+  ((*box.mid.p)) = 'h';
+  (((box.mid.p)[0])) = 'h';
+  s2 = ((box.mid.p));
+  s2[0] = 'h';
+  box.mid.p[0] = 'k';
+  r = *box.mid.p;
+  r[0] = 'n';
+  box.mid = 0;
+  box.mid.p[0] = 'm';
+  *box.mid.p = 'm';
+  (box.mid.p) = getenv("P");
+  box.mid.p[0] = 'p';
+  *box.mid.p = 'p';
+  (box.mid) = 0;
+  box.mid.p[0] = 'c';
+  (((box.mid.p))) = getenv("D");
+  box.mid.p[0] = 'd';
+  ((box.mid.p)) = getenv("C");
+  box.mid.p[0] = 'h';
+  *(box.mid.p) = 'h';
+  ((box.mid.p)) = 0;
+  box.mid.p[0] = 'c';
+}
+void envNestArrow(void) {
+  struct EnvNest box;
+  struct EnvNest *np;
+  char *q;
+  np = &box;
+  np->mid.p = getenv("A");
+  np->mid.p[0] = 'x';
+  *np->mid.p = 'y';
+  q = np->mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (np->mid.p)[0] = 'p';
+  *(np->mid.p) = 'p';
+  ((np->mid.p))[0] = 'h';
+  np = &box;
+  np->mid.p[0] = 'q';
+  *np->mid.p = 'q';
+}
+void envNestDeep(void) {
+  struct EnvDeep envDeepBox;
+  char *q;
+  envDeepBox.nest.mid.p = getenv("A");
+  envDeepBox.nest.mid.p[0] = 'q';
+  *envDeepBox.nest.mid.p = 'q';
+  q = envDeepBox.nest.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (envDeepBox.nest.mid.p)[0] = 'p';
+  ((envDeepBox.nest.mid.p))[0] = 'h';
+  envDeepBox.nest = 0;
+  envDeepBox.nest.mid.p[0] = 'm';
+}
+void envNestArrowDeep(void) {
+  struct EnvDeep envDeepBox;
+  struct EnvDeep *envDeepPtr;
+  envDeepPtr = &envDeepBox;
+  envDeepPtr->nest.mid.p = getenv("A");
+  envDeepPtr->nest.mid.p[0] = 'x';
+  *envDeepPtr->nest.mid.p = 'y';
+}
+struct EnvFar {
+  struct EnvDeep far;
+};
+struct EnvFar envFarUse;
+void envNestFar(void) {
+  struct EnvFar envFarBox;
+  envFarBox.far.nest.mid.p = getenv("A");
+  envFarBox.far.nest.mid.p[0] = 'q';
+  *envFarBox.far.nest.mid.p = 'q';
+}
+struct EnvHold {
+  struct EnvIn mid[2];
+};
+struct EnvHold envHoldUse;
+void envHoldIndex(void) {
+  struct EnvHold box;
+  char *q;
+  int envIdx;
+  box.mid[0].p = getenv("A");
+  box.mid[0].p[0] = 'x';
+  *box.mid[0].p = 'y';
+  q = box.mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.mid[0].p)[0] = 'p';
+  ((box.mid[0].p))[0] = 'h';
+  box.mid[1].p[0] = 'n';
+  *box.mid[1].p = 'n';
+  box.mid = 0;
+  box.mid[0].p[0] = 'm';
+  box.mid[0].p = getenv("A");
+  box.mid[0].p[0] = 'w';
+  box.mid[0].p = 0;
+  box.mid[0].p[0] = 'w';
+  envIdx = 1;
+  box.mid[envIdx].p = getenv("B");
+  box.mid[envIdx].p[0] = 'n';
+  box.mid[0][1].p = getenv("T");
+  box.mid[0][1].p[0] = 't';
+}
+void envHoldArrow(void) {
+  struct EnvHold box;
+  struct EnvHold *envHoldPtr;
+  envHoldPtr = &box;
+  envHoldPtr->mid[0].p = getenv("A");
+  envHoldPtr->mid[0].p[0] = 'x';
+  *envHoldPtr->mid[0].p = 'y';
+  envHoldPtr->mid[1].p[0] = 'n';
+}
+void envHoldRow(void) {
+  struct EnvNest row[2];
+  char *q;
+  row[0].mid.p = getenv("A");
+  row[0].mid.p[0] = 'x';
+  *row[0].mid.p = 'y';
+  q = row[0].mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  row[1].mid.p[0] = 'n';
+  *row[1].mid.p = 'n';
+}
+void envHoldPtrRow(void) {
+  struct EnvNest row[2];
+  struct EnvNest *envNestPtr;
+  envNestPtr = row;
+  envNestPtr[0].mid.p = getenv("A");
+  envNestPtr[0].mid.p[0] = 'x';
+  *envNestPtr[0].mid.p = 'y';
+  envNestPtr[1].mid.p[0] = 'n';
+}
+void envParenHop(void) {
+  struct EnvNest box;
+  char *q;
+  (box).mid.p = getenv("A");
+  (box).mid.p[0] = 'x';
+  *(box).mid.p = 'y';
+  q = (box).mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.mid).p[0] = 'p';
+  *(box.mid).p = 'p';
+  q = (box.mid).p;
+  q[0] = 'q';
+  *q = 'q';
+  ((box)).mid.p[0] = 'c';
+  *((box)).mid.p = 'c';
+  sizeof(box).mid.p[0] = 's';
+  (box).mid = 0;
+  (box).mid.p[0] = 'm';
+  *(box).mid.p = 'm';
+  (box).mid.p = getenv("B");
+  (box).mid.p[0] = 'b';
+  (box) = 0;
+  (box).mid.p[0] = 'e';
+  *(box).mid.p = 'e';
+}
+void envParenHopArrow(void) {
+  struct EnvNest box;
+  struct EnvNest *np;
+  char *q;
+  np = &box;
+  (np)->mid.p = getenv("A");
+  (np)->mid.p[0] = 'x';
+  *(np)->mid.p = 'y';
+  q = (np)->mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (np->mid).p[0] = 'p';
+  *(np->mid).p = 'p';
+  ((np))->mid.p[0] = 'c';
+  np = &box;
+  (np)->mid.p[0] = 'n';
+}
+void envParenSub(void) {
+  struct EnvHold box;
+  char *q;
+  int envIdx;
+  (box).mid[0].p = getenv("A");
+  (box).mid[0].p[0] = 'x';
+  *(box).mid[0].p = 'y';
+  q = (box).mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.mid[0]).p[0] = 'p';
+  *(box.mid[0]).p = 'p';
+  q = (box.mid[0]).p;
+  q[0] = 'q';
+  *q = 'q';
+  (box).mid[1].p[0] = 'n';
+  (box.mid[1]).p[0] = 'n';
+  ((box.mid[0])).p[0] = 'c';
+  sizeof(box).mid[0].p[0] = 's';
+  (box).mid = 0;
+  (box).mid[0].p[0] = 'm';
+  (box.mid[0]).p[0] = 'm';
+  (box).mid[0].p = getenv("B");
+  (box).mid[0].p[0] = 'b';
+  envIdx = 1;
+  (box.mid[envIdx]).p = getenv("C");
+  (box.mid[envIdx]).p[0] = 'n';
+  (box.mid[0][1]).p = getenv("T");
+  (box.mid[0][1]).p[0] = 't';
+  (box) = 0;
+  (box.mid[0]).p[0] = 'e';
+}
+void envParenSubRow(void) {
+  struct EnvNest row[2];
+  char *q;
+  (row[0]).mid.p = getenv("A");
+  (row[0]).mid.p[0] = 'x';
+  *(row[0]).mid.p = 'y';
+  q = (row[0]).mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[1]).mid.p[0] = 'n';
+  ((row[0])).mid.p[0] = 'c';
+}
+void envParenSubArrow(void) {
+  struct EnvHold box;
+  struct EnvHold *envHoldPtr;
+  envHoldPtr = &box;
+  (envHoldPtr)->mid[0].p = getenv("A");
+  (envHoldPtr)->mid[0].p[0] = 'x';
+  *(envHoldPtr)->mid[0].p = 'y';
+  (envHoldPtr->mid[0]).p[0] = 'p';
+  *(envHoldPtr->mid[0]).p = 'p';
+  envHoldPtr->mid[1].p[0] = 'n';
+  ((envHoldPtr->mid[0])).p[0] = 'c';
+}
+void envParenObjSub(void) {
+  struct EnvNest row[2];
+  char *q;
+  int envIdx;
+  (row)[0].mid.p = getenv("A");
+  (row)[0].mid.p[0] = 'x';
+  *(row)[0].mid.p = 'y';
+  q = (row)[0].mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (row)[1].mid.p[0] = 'n';
+  ((row))[0].mid.p[0] = 'c';
+  sizeof(row)[0].mid.p[0] = 's';
+  envIdx = 1;
+  (row)[envIdx].mid.p = getenv("B");
+  (row)[envIdx].mid.p[0] = 'n';
+}
+void envParenObjSubPtr(void) {
+  struct EnvNest row[2];
+  struct EnvNest *envNestPtr;
+  envNestPtr = row;
+  (envNestPtr)[0].mid.p = getenv("A");
+  (envNestPtr)[0].mid.p[0] = 'x';
+  *(envNestPtr)[0].mid.p = 'y';
+  (envNestPtr)[1].mid.p[0] = 'n';
+  ((envNestPtr))[0].mid.p[0] = 'c';
+}
+void envParenMemSub(void) {
+  struct EnvHold box;
+  char *q;
+  int envIdx;
+  (box.mid)[0].p = getenv("A");
+  (box.mid)[0].p[0] = 'x';
+  *(box.mid)[0].p = 'y';
+  q = (box.mid)[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.mid)[1].p[0] = 'n';
+  ((box.mid))[0].p[0] = 'c';
+  sizeof(box.mid)[0].p[0] = 's';
+  (box).mid = 0;
+  (box.mid)[0].p[0] = 'm';
+  (box.mid)[0].p = getenv("B");
+  (box.mid)[0].p[0] = 'b';
+  envIdx = 1;
+  (box.mid)[envIdx].p = getenv("C");
+  (box.mid)[envIdx].p[0] = 'n';
+  (box) = 0;
+  (box.mid)[0].p[0] = 'e';
+}
+void envParenMemSubArrow(void) {
+  struct EnvHold box;
+  struct EnvHold *envHoldPtr;
+  char *q;
+  envHoldPtr = &box;
+  (envHoldPtr->mid)[0].p = getenv("A");
+  (envHoldPtr->mid)[0].p[0] = 'x';
+  *(envHoldPtr->mid)[0].p = 'y';
+  q = (envHoldPtr->mid)[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (envHoldPtr->mid)[1].p[0] = 'n';
+  ((envHoldPtr->mid))[0].p[0] = 'c';
+  envHoldPtr = &box;
+  (envHoldPtr->mid)[0].p[0] = 'n';
+}
+void envParenDeep(void) {
+  struct EnvDeep envDeepBox;
+  char *q;
+  (envDeepBox).nest.mid.p = getenv("A");
+  (envDeepBox).nest.mid.p[0] = 'x';
+  *(envDeepBox).nest.mid.p = 'y';
+  q = (envDeepBox).nest.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (envDeepBox.nest).mid.p[0] = 'p';
+  *(envDeepBox.nest).mid.p = 'p';
+  q = (envDeepBox.nest).mid.p;
+  q[0] = 'q';
+  *q = 'q';
+  (envDeepBox.nest.mid).p[0] = 'r';
+  *(envDeepBox.nest.mid).p = 'r';
+  ((envDeepBox)).nest.mid.p[0] = 'c';
+  (envDeepBox).nest = 0;
+  (envDeepBox).nest.mid.p[0] = 'm';
+}
+void envParenDeepArrow(void) {
+  struct EnvDeep envDeepBox;
+  struct EnvDeep *envDeepPtr;
+  char *q;
+  envDeepPtr = &envDeepBox;
+  (envDeepPtr)->nest.mid.p = getenv("A");
+  (envDeepPtr)->nest.mid.p[0] = 'x';
+  *(envDeepPtr)->nest.mid.p = 'y';
+  q = (envDeepPtr)->nest.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (envDeepPtr->nest).mid.p[0] = 'p';
+  *(envDeepPtr->nest).mid.p = 'p';
+  (envDeepPtr->nest.mid).p[0] = 'r';
+  *(envDeepPtr->nest.mid).p = 'r';
+  ((envDeepPtr))->nest.mid.p[0] = 'c';
+  envDeepPtr = &envDeepBox;
+  (envDeepPtr)->nest.mid.p[0] = 'n';
+}
+void envParenFar(void) {
+  struct EnvFar envFarBox;
+  (envFarBox).far.nest.mid.p = getenv("A");
+  (envFarBox).far.nest.mid.p[0] = 'q';
+  *(envFarBox).far.nest.mid.p = 'q';
+}
+struct EnvVia {
+  struct EnvIn *to;
+};
+struct EnvVia envViaUse;
+void envViaDot(void) {
+  struct EnvVia box;
+  char *q;
+  box.to->p = getenv("A");
+  box.to->p[0] = 'x';
+  *box.to->p = 'y';
+  q = box.to->p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.to)->p[0] = 'p';
+  *(box.to)->p = 'p';
+  q = (box.to)->p;
+  q[0] = 'q';
+  *q = 'q';
+  (box).to->p[0] = 'r';
+  *(box).to->p = 'r';
+  ((box)).to->p[0] = 'c';
+  sizeof(box).to->p[0] = 's';
+  box.to = 0;
+  box.to->p[0] = 'm';
+  *box.to->p = 'm';
+}
+void envViaArrow(void) {
+  struct EnvVia box;
+  struct EnvVia *envViaPtr;
+  char *q;
+  envViaPtr = &box;
+  envViaPtr->to->p = getenv("A");
+  envViaPtr->to->p[0] = 'x';
+  *envViaPtr->to->p = 'y';
+  q = envViaPtr->to->p;
+  q[0] = 'z';
+  *q = 'z';
+  (envViaPtr->to)->p[0] = 'p';
+  *(envViaPtr->to)->p = 'p';
+  ((envViaPtr))->to->p[0] = 'c';
+  envViaPtr = &box;
+  envViaPtr->to->p[0] = 'n';
+}
+struct EnvSpan {
+  struct EnvNest *step;
+};
+struct EnvSpan envSpanUse;
+void envSpanDot(void) {
+  struct EnvSpan box;
+  char *q;
+  box.step->mid.p = getenv("A");
+  box.step->mid.p[0] = 'x';
+  *box.step->mid.p = 'y';
+  q = box.step->mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.step)->mid.p[0] = 'p';
+  *(box.step)->mid.p = 'p';
+  (box).step->mid.p[0] = 'r';
+  ((box)).step->mid.p[0] = 'c';
+  box.step = 0;
+  box.step->mid.p[0] = 'm';
+}
+void envSpanArrow(void) {
+  struct EnvSpan box;
+  struct EnvSpan *envSpanPtr;
+  envSpanPtr = &box;
+  envSpanPtr->step->mid.p = getenv("A");
+  envSpanPtr->step->mid.p[0] = 'x';
+  *envSpanPtr->step->mid.p = 'y';
+  (envSpanPtr->step)->mid.p[0] = 'p';
+  envSpanPtr = &box;
+  envSpanPtr->step->mid.p[0] = 'n';
+}
+void envSpanIndex(void) {
+  struct EnvSpan box;
+  char *q;
+  int envIdx;
+  box.step[0]->mid.p = getenv("A");
+  box.step[0]->mid.p[0] = 'x';
+  *box.step[0]->mid.p = 'y';
+  q = box.step[0]->mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.step)[0]->mid.p[0] = 'p';
+  *(box.step)[0]->mid.p = 'p';
+  (box.step[0])->mid.p[0] = 'r';
+  *(box.step[0])->mid.p = 'r';
+  box.step[1]->mid.p[0] = 'n';
+  ((box.step))[0]->mid.p[0] = 'c';
+  box.step = 0;
+  box.step[0]->mid.p[0] = 'm';
+  box.step[0]->mid.p = getenv("B");
+  box.step[0]->mid.p[0] = 'b';
+  envIdx = 1;
+  box.step[envIdx]->mid.p = getenv("C");
+  box.step[envIdx]->mid.p[0] = 'n';
+  (box) = 0;
+  box.step[0]->mid.p[0] = 'e';
+}
+void envSpanIndexArrow(void) {
+  struct EnvSpan box;
+  struct EnvSpan *envSpanPtr;
+  envSpanPtr = &box;
+  envSpanPtr->step[0]->mid.p = getenv("A");
+  envSpanPtr->step[0]->mid.p[0] = 'x';
+  *envSpanPtr->step[0]->mid.p = 'y';
+  (envSpanPtr->step[0])->mid.p[0] = 'p';
+  envSpanPtr->step[1]->mid.p[0] = 'n';
+  envSpanPtr = &box;
+  envSpanPtr->step[0]->mid.p[0] = 'n';
+}
+struct EnvRack {
+  struct EnvHold *slot;
+};
+struct EnvRack envRackUse;
+void envRackDot(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  box.slot->mid[0].p = getenv("A");
+  box.slot->mid[0].p[0] = 'x';
+  *box.slot->mid[0].p = 'y';
+  q = box.slot->mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot)->mid[0].p[0] = 'p';
+  *(box.slot)->mid[0].p = 'p';
+  (box).slot->mid[0].p[0] = 'r';
+  *(box).slot->mid[0].p = 'r';
+  (box.slot->mid)[0].p[0] = 's';
+  *(box.slot->mid)[0].p = 's';
+  (box.slot->mid[0]).p[0] = 't';
+  *(box.slot->mid[0]).p = 't';
+  box.slot->mid[1].p[0] = 'n';
+  ((box)).slot->mid[0].p[0] = 'c';
+  sizeof(box).slot->mid[0].p[0] = 'c';
+  box.slot->mid[0][1].p[0] = 'n';
+  box.slot->mid = 0;
+  box.slot->mid[0].p[0] = 'm';
+  box.slot->mid[0].p = getenv("B");
+  box.slot->mid[0].p[0] = 'b';
+  envIdx = 1;
+  box.slot->mid[envIdx].p = getenv("C");
+  box.slot->mid[envIdx].p[0] = 'n';
+  (box) = 0;
+  box.slot->mid[0].p[0] = 'e';
+}
+void envRackArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *envRackPtr;
+  envRackPtr = &box;
+  envRackPtr->slot->mid[0].p = getenv("A");
+  envRackPtr->slot->mid[0].p[0] = 'x';
+  *envRackPtr->slot->mid[0].p = 'y';
+  (envRackPtr->slot)->mid[0].p[0] = 'p';
+  (envRackPtr->slot->mid[0]).p[0] = 'r';
+  envRackPtr->slot->mid[1].p[0] = 'n';
+  ((envRackPtr))->slot->mid[0].p[0] = 'c';
+  envRackPtr = &box;
+  envRackPtr->slot->mid[0].p[0] = 'n';
+}
+void envRackRow(void) {
+  struct EnvRack row[2];
+  char *q;
+  int envIdx;
+  row[0].slot->mid[0].p = getenv("A");
+  row[0].slot->mid[0].p[0] = 'x';
+  *row[0].slot->mid[0].p = 'y';
+  q = row[0].slot->mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0]).slot->mid[0].p[0] = 'p';
+  *(row[0]).slot->mid[0].p = 'p';
+  (row)[0].slot->mid[0].p[0] = 'r';
+  *(row)[0].slot->mid[0].p = 'r';
+  row[1].slot->mid[0].p[0] = 'n';
+  row[0].slot->mid[1].p[0] = 'n';
+  ((row))[0].slot->mid[0].p[0] = 'c';
+  sizeof(row)[0].slot->mid[0].p[0] = 'c';
+  row[0].slot->mid = 0;
+  row[0].slot->mid[0].p[0] = 'm';
+  row[0].slot->mid[0].p = getenv("B");
+  row[0].slot->mid[0].p[0] = 'b';
+  envIdx = 1;
+  row[envIdx].slot->mid[0].p = getenv("C");
+  row[envIdx].slot->mid[0].p[0] = 'n';
+  row[0].slot->mid[envIdx].p = getenv("D");
+  row[0].slot->mid[envIdx].p[0] = 'n';
+}
+void envRackPtrRow(void) {
+  struct EnvRack box;
+  struct EnvRack *envRackPtr;
+  envRackPtr = &box;
+  envRackPtr[0].slot->mid[0].p = getenv("A");
+  envRackPtr[0].slot->mid[0].p[0] = 'x';
+  *envRackPtr[0].slot->mid[0].p = 'y';
+  (envRackPtr[0]).slot->mid[0].p[0] = 'p';
+  *(envRackPtr[0]).slot->mid[0].p = 'p';
+  (envRackPtr)[0].slot->mid[0].p[0] = 'r';
+  *(envRackPtr)[0].slot->mid[0].p = 'r';
+  envRackPtr[1].slot->mid[0].p[0] = 'n';
+  ((envRackPtr))[0].slot->mid[0].p[0] = 'c';
+  envRackPtr[0].slot->mid = 0;
+  envRackPtr[0].slot->mid[0].p[0] = 'm';
+}
+void envRackSub(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  box.slot[0]->mid[0].p = getenv("A");
+  box.slot[0]->mid[0].p[0] = 'x';
+  *box.slot[0]->mid[0].p = 'y';
+  q = box.slot[0]->mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot)[0]->mid[0].p[0] = 'p';
+  *(box.slot)[0]->mid[0].p = 'p';
+  (box.slot[0])->mid[0].p[0] = 'r';
+  *(box.slot[0])->mid[0].p = 'r';
+  box.slot[1]->mid[0].p[0] = 'n';
+  box.slot[0]->mid[1].p[0] = 'n';
+  ((box.slot))[0]->mid[0].p[0] = 'c';
+  box.slot[0]->mid = 0;
+  box.slot[0]->mid[0].p[0] = 'm';
+  box.slot[0]->mid[0].p = getenv("B");
+  box.slot[0]->mid[0].p[0] = 'b';
+  envIdx = 1;
+  box.slot[envIdx]->mid[0].p = getenv("C");
+  box.slot[envIdx]->mid[0].p[0] = 'n';
+  (box) = 0;
+  box.slot[0]->mid[0].p[0] = 'e';
+}
+void envRackSubArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *envRackPtr;
+  envRackPtr = &box;
+  envRackPtr->slot[0]->mid[0].p = getenv("A");
+  envRackPtr->slot[0]->mid[0].p[0] = 'x';
+  *envRackPtr->slot[0]->mid[0].p = 'y';
+  (envRackPtr->slot)[0]->mid[0].p[0] = 'p';
+  *(envRackPtr->slot)[0]->mid[0].p = 'p';
+  (envRackPtr->slot[0])->mid[0].p[0] = 'r';
+  *(envRackPtr->slot[0])->mid[0].p = 'r';
+  envRackPtr->slot[1]->mid[0].p[0] = 'n';
+  envRackPtr->slot[0]->mid[1].p[0] = 'n';
+  ((envRackPtr->slot))[0]->mid[0].p[0] = 'c';
+  envRackPtr = &box;
+  envRackPtr->slot[0]->mid[0].p[0] = 'n';
+}
+struct EnvShelf {
+  struct EnvHold row;
+};
+struct EnvShelf envShelfUse;
+void envShelfMid(void) {
+  struct EnvShelf box;
+  char *q;
+  int envIdx;
+  box.row.mid[0].p = getenv("A");
+  box.row.mid[0].p[0] = 'x';
+  *box.row.mid[0].p = 'y';
+  q = box.row.mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.row).mid[0].p[0] = 'p';
+  *(box.row).mid[0].p = 'p';
+  (box).row.mid[0].p[0] = 'r';
+  box.row.mid[1].p[0] = 'n';
+  ((box)).row.mid[0].p[0] = 'c';
+  box.row.mid = 0;
+  box.row.mid[0].p[0] = 'm';
+  box.row.mid[0].p = getenv("B");
+  box.row.mid[0].p[0] = 'b';
+  envIdx = 1;
+  box.row.mid[envIdx].p = getenv("C");
+  box.row.mid[envIdx].p[0] = 'n';
+  box.row = 0;
+  box.row.mid[0].p[0] = 'e';
+}
+void envShelfMidArrow(void) {
+  struct EnvShelf box;
+  struct EnvShelf *envShelfPtr;
+  envShelfPtr = &box;
+  envShelfPtr->row.mid[0].p = getenv("A");
+  envShelfPtr->row.mid[0].p[0] = 'x';
+  *envShelfPtr->row.mid[0].p = 'y';
+  (envShelfPtr->row).mid[0].p[0] = 'p';
+  envShelfPtr->row.mid[1].p[0] = 'n';
+  envShelfPtr = &box;
+  envShelfPtr->row.mid[0].p[0] = 'n';
+}
+struct EnvLane {
+  struct EnvNest row[2];
+};
+struct EnvLane envLaneUse;
+void envLaneRow(void) {
+  struct EnvLane box;
+  char *q;
+  int envIdx;
+  box.row[0].mid.p = getenv("A");
+  box.row[0].mid.p[0] = 'x';
+  *box.row[0].mid.p = 'y';
+  q = box.row[0].mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.row)[0].mid.p[0] = 'p';
+  *(box.row)[0].mid.p = 'p';
+  (box.row[0]).mid.p[0] = 'r';
+  *(box.row[0]).mid.p = 'r';
+  box.row[1].mid.p[0] = 'n';
+  ((box.row))[0].mid.p[0] = 'c';
+  sizeof(box.row)[0].mid.p[0] = 'c';
+  box.row[0].mid = 0;
+  box.row[0].mid.p[0] = 'm';
+  box.row[0].mid.p = getenv("B");
+  box.row[0].mid.p[0] = 'b';
+  envIdx = 1;
+  box.row[envIdx].mid.p = getenv("C");
+  box.row[envIdx].mid.p[0] = 'n';
+  (box) = 0;
+  box.row[0].mid.p[0] = 'e';
+}
+void envLaneArrow(void) {
+  struct EnvLane box;
+  struct EnvLane *envLanePtr;
+  envLanePtr = &box;
+  envLanePtr->row[0].mid.p = getenv("A");
+  envLanePtr->row[0].mid.p[0] = 'x';
+  *envLanePtr->row[0].mid.p = 'y';
+  (envLanePtr->row)[0].mid.p[0] = 'p';
+  *(envLanePtr->row)[0].mid.p = 'p';
+  envLanePtr->row[1].mid.p[0] = 'n';
+  ((envLanePtr->row))[0].mid.p[0] = 'c';
+  envLanePtr = &box;
+  envLanePtr->row[0].mid.p[0] = 'n';
+}
+struct EnvBay {
+  struct EnvHold row[2];
+};
+struct EnvBay envBayUse;
+void envBayRow(void) {
+  struct EnvBay box;
+  char *q;
+  int envIdx;
+  box.row[0].mid[0].p = getenv("A");
+  box.row[0].mid[0].p[0] = 'x';
+  *box.row[0].mid[0].p = 'y';
+  q = box.row[0].mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.row)[0].mid[0].p[0] = 'p';
+  *(box.row)[0].mid[0].p = 'p';
+  (box.row[0]).mid[0].p[0] = 'r';
+  *(box.row[0]).mid[0].p = 'r';
+  box.row[1].mid[0].p[0] = 'n';
+  box.row[0].mid[1].p[0] = 'n';
+  ((box.row))[0].mid[0].p[0] = 'c';
+  sizeof(box.row)[0].mid[0].p[0] = 'c';
+  box.row[0].mid = 0;
+  box.row[0].mid[0].p[0] = 'm';
+  box.row[0].mid[0].p = getenv("B");
+  box.row[0].mid[0].p[0] = 'b';
+  envIdx = 1;
+  box.row[envIdx].mid[0].p = getenv("C");
+  box.row[envIdx].mid[0].p[0] = 'n';
+  box.row[0].mid[envIdx].p = getenv("D");
+  box.row[0].mid[envIdx].p[0] = 'n';
+  (box) = 0;
+  box.row[0].mid[0].p[0] = 'e';
+}
+void envBayArrow(void) {
+  struct EnvBay box;
+  struct EnvBay *envBayPtr;
+  envBayPtr = &box;
+  envBayPtr->row[0].mid[0].p = getenv("A");
+  envBayPtr->row[0].mid[0].p[0] = 'x';
+  *envBayPtr->row[0].mid[0].p = 'y';
+  (envBayPtr->row)[0].mid[0].p[0] = 'p';
+  *(envBayPtr->row[0]).mid[0].p = 'p';
+  envBayPtr->row[1].mid[0].p[0] = 'n';
+  envBayPtr->row[0].mid[1].p[0] = 'n';
+  ((envBayPtr->row))[0].mid[0].p[0] = 'c';
+  envBayPtr = &box;
+  envBayPtr->row[0].mid[0].p[0] = 'n';
+}
+void envDeepRow(void) {
+  struct EnvDeep row[2];
+  char *q;
+  int envIdx;
+  row[0].nest.mid.p = getenv("A");
+  row[0].nest.mid.p[0] = 'x';
+  *row[0].nest.mid.p = 'y';
+  q = row[0].nest.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0]).nest.mid.p[0] = 'p';
+  *(row[0]).nest.mid.p = 'p';
+  (row)[0].nest.mid.p[0] = 'r';
+  *(row)[0].nest.mid.p = 'r';
+  row[1].nest.mid.p[0] = 'n';
+  ((row))[0].nest.mid.p[0] = 'c';
+  sizeof(row)[0].nest.mid.p[0] = 'c';
+  row[0].nest = 0;
+  row[0].nest.mid.p[0] = 'm';
+  row[0].nest.mid.p = getenv("B");
+  row[0].nest.mid.p[0] = 'b';
+  envIdx = 1;
+  row[envIdx].nest.mid.p = getenv("C");
+  row[envIdx].nest.mid.p[0] = 'n';
+}
+void envDeepPtrRow(void) {
+  struct EnvDeep box;
+  struct EnvDeep *envDeepRowPtr;
+  envDeepRowPtr = &box;
+  envDeepRowPtr[0].nest.mid.p = getenv("A");
+  envDeepRowPtr[0].nest.mid.p[0] = 'x';
+  *envDeepRowPtr[0].nest.mid.p = 'y';
+  (envDeepRowPtr[0]).nest.mid.p[0] = 'p';
+  *(envDeepRowPtr[0]).nest.mid.p = 'p';
+  (envDeepRowPtr)[0].nest.mid.p[0] = 'r';
+  *(envDeepRowPtr)[0].nest.mid.p = 'r';
+  envDeepRowPtr[1].nest.mid.p[0] = 'n';
+  ((envDeepRowPtr))[0].nest.mid.p[0] = 'c';
+  envDeepRowPtr[0].nest = 0;
+  envDeepRowPtr[0].nest.mid.p[0] = 'm';
+}
+void envFarRow(void) {
+  struct EnvFar row[2];
+  row[0].far.nest.mid.p = getenv("A");
+  row[0].far.nest.mid.p[0] = 'q';
+  *row[0].far.nest.mid.p = 'q';
+}
+void envDeepArrowRow(void) {
+  struct EnvDeep *row[2];
+  char *q;
+  int envIdx;
+  row[0]->nest.mid.p = getenv("A");
+  row[0]->nest.mid.p[0] = 'x';
+  *row[0]->nest.mid.p = 'y';
+  q = row[0]->nest.mid.p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0])->nest.mid.p[0] = 'p';
+  *(row[0])->nest.mid.p = 'p';
+  (row)[0]->nest.mid.p[0] = 'r';
+  *(row)[0]->nest.mid.p = 'r';
+  row[1]->nest.mid.p[0] = 'n';
+  ((row))[0]->nest.mid.p[0] = 'c';
+  sizeof(row)[0]->nest.mid.p[0] = 'c';
+  row[0]->nest = 0;
+  row[0]->nest.mid.p[0] = 'm';
+  row[0]->nest.mid.p = getenv("B");
+  row[0]->nest.mid.p[0] = 'b';
+  envIdx = 1;
+  row[envIdx]->nest.mid.p = getenv("C");
+  row[envIdx]->nest.mid.p[0] = 'n';
+}
+void envDeepArrowPtr(void) {
+  struct EnvDeep *slot;
+  struct EnvDeep **envDeepPP;
+  envDeepPP = &slot;
+  envDeepPP[0]->nest.mid.p = getenv("A");
+  envDeepPP[0]->nest.mid.p[0] = 'x';
+  *envDeepPP[0]->nest.mid.p = 'y';
+  (envDeepPP[0])->nest.mid.p[0] = 'p';
+  *(envDeepPP[0])->nest.mid.p = 'p';
+  (envDeepPP)[0]->nest.mid.p[0] = 'r';
+  *(envDeepPP)[0]->nest.mid.p = 'r';
+  envDeepPP[1]->nest.mid.p[0] = 'n';
+  ((envDeepPP))[0]->nest.mid.p[0] = 'c';
+  envDeepPP[0]->nest = 0;
+  envDeepPP[0]->nest.mid.p[0] = 'm';
+}
+void envFarArrowRow(void) {
+  struct EnvFar *row[2];
+  row[0]->far.nest.mid.p = getenv("A");
+  row[0]->far.nest.mid.p[0] = 'q';
+  *row[0]->far.nest.mid.p = 'q';
+}
+void envHoldArrowRow(void) {
+  struct EnvHold *row[2];
+  char *q;
+  int envIdx;
+  row[0]->mid[0].p = getenv("A");
+  row[0]->mid[0].p[0] = 'x';
+  *row[0]->mid[0].p = 'y';
+  q = row[0]->mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0])->mid[0].p[0] = 'p';
+  *(row[0])->mid[0].p = 'p';
+  (row)[0]->mid[0].p[0] = 'r';
+  *(row)[0]->mid[0].p = 'r';
+  row[1]->mid[0].p[0] = 'n';
+  row[0]->mid[1].p[0] = 'n';
+  ((row))[0]->mid[0].p[0] = 'c';
+  sizeof(row)[0]->mid[0].p[0] = 'c';
+  row[0]->mid = 0;
+  row[0]->mid[0].p[0] = 'm';
+  row[0]->mid[0].p = getenv("B");
+  row[0]->mid[0].p[0] = 'b';
+  envIdx = 1;
+  row[envIdx]->mid[0].p = getenv("C");
+  row[envIdx]->mid[0].p[0] = 'n';
+  row[0]->mid[envIdx].p = getenv("D");
+  row[0]->mid[envIdx].p[0] = 'n';
+}
+void envHoldArrowPtr(void) {
+  struct EnvHold *slot;
+  struct EnvHold **envHoldPP;
+  envHoldPP = &slot;
+  envHoldPP[0]->mid[0].p = getenv("A");
+  envHoldPP[0]->mid[0].p[0] = 'x';
+  *envHoldPP[0]->mid[0].p = 'y';
+  (envHoldPP[0])->mid[0].p[0] = 'p';
+  *(envHoldPP[0])->mid[0].p = 'p';
+  (envHoldPP)[0]->mid[0].p[0] = 'r';
+  *(envHoldPP)[0]->mid[0].p = 'r';
+  envHoldPP[1]->mid[0].p[0] = 'n';
+  envHoldPP[0]->mid[1].p[0] = 'n';
+  ((envHoldPP))[0]->mid[0].p[0] = 'c';
+  envHoldPP[0]->mid = 0;
+  envHoldPP[0]->mid[0].p[0] = 'm';
+}
+void envRackArrowRow(void) {
+  struct EnvRack *row[2];
+  char *q;
+  int envIdx;
+  row[0]->slot->mid[0].p = getenv("A");
+  row[0]->slot->mid[0].p[0] = 'x';
+  *row[0]->slot->mid[0].p = 'y';
+  q = row[0]->slot->mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0])->slot->mid[0].p[0] = 'p';
+  *(row[0])->slot->mid[0].p = 'p';
+  (row)[0]->slot->mid[0].p[0] = 'r';
+  *(row)[0]->slot->mid[0].p = 'r';
+  row[1]->slot->mid[0].p[0] = 'n';
+  row[0]->slot->mid[1].p[0] = 'n';
+  ((row))[0]->slot->mid[0].p[0] = 'c';
+  sizeof(row)[0]->slot->mid[0].p[0] = 'c';
+  row[0]->slot = 0;
+  row[0]->slot->mid[0].p[0] = 'm';
+  row[0]->slot->mid[0].p = getenv("B");
+  row[0]->slot->mid[0].p[0] = 'b';
+  envIdx = 1;
+  row[envIdx]->slot->mid[0].p = getenv("C");
+  row[envIdx]->slot->mid[0].p[0] = 'n';
+  row[0]->slot->mid[envIdx].p = getenv("D");
+  row[0]->slot->mid[envIdx].p[0] = 'n';
+}
+void envRackArrowPP(void) {
+  struct EnvRack *slot;
+  struct EnvRack **envRackPP;
+  envRackPP = &slot;
+  envRackPP[0]->slot->mid[0].p = getenv("A");
+  envRackPP[0]->slot->mid[0].p[0] = 'x';
+  *envRackPP[0]->slot->mid[0].p = 'y';
+  (envRackPP[0])->slot->mid[0].p[0] = 'p';
+  *(envRackPP[0])->slot->mid[0].p = 'p';
+  (envRackPP)[0]->slot->mid[0].p[0] = 'r';
+  *(envRackPP)[0]->slot->mid[0].p = 'r';
+  envRackPP[1]->slot->mid[0].p[0] = 'n';
+  envRackPP[0]->slot->mid[1].p[0] = 'n';
+  ((envRackPP))[0]->slot->mid[0].p[0] = 'c';
+  envRackPP[0]->slot = 0;
+  envRackPP[0]->slot->mid[0].p[0] = 'm';
+}
+void envRackSlotRow(void) {
+  struct EnvRack *row[2];
+  char *q;
+  int envIdx;
+  row[0]->slot[0].mid[0].p = getenv("A");
+  row[0]->slot[0].mid[0].p[0] = 'x';
+  *row[0]->slot[0].mid[0].p = 'y';
+  q = row[0]->slot[0].mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0])->slot[0].mid[0].p[0] = 'p';
+  *(row[0])->slot[0].mid[0].p = 'p';
+  (row)[0]->slot[0].mid[0].p[0] = 'r';
+  *(row)[0]->slot[0].mid[0].p = 'r';
+  row[1]->slot[0].mid[0].p[0] = 'n';
+  row[0]->slot[1].mid[0].p[0] = 'n';
+  row[0]->slot[0].mid[1].p[0] = 'n';
+  ((row))[0]->slot[0].mid[0].p[0] = 'c';
+  sizeof(row)[0]->slot[0].mid[0].p[0] = 'c';
+  row[0]->slot = 0;
+  row[0]->slot[0].mid[0].p[0] = 'm';
+  row[0]->slot[0].mid[0].p = getenv("B");
+  row[0]->slot[0].mid[0].p[0] = 'b';
+  envIdx = 1;
+  row[envIdx]->slot[0].mid[0].p = getenv("C");
+  row[envIdx]->slot[0].mid[0].p[0] = 'n';
+  row[0]->slot[envIdx].mid[0].p = getenv("D");
+  row[0]->slot[envIdx].mid[0].p[0] = 'n';
+  row[0]->slot[0].mid[envIdx].p = getenv("E");
+  row[0]->slot[0].mid[envIdx].p[0] = 'n';
+}
+void envRackSlotPP(void) {
+  struct EnvRack *slot;
+  struct EnvRack **envSlotPP;
+  envSlotPP = &slot;
+  envSlotPP[0]->slot[0].mid[0].p = getenv("A");
+  envSlotPP[0]->slot[0].mid[0].p[0] = 'x';
+  *envSlotPP[0]->slot[0].mid[0].p = 'y';
+  (envSlotPP[0])->slot[0].mid[0].p[0] = 'p';
+  *(envSlotPP[0])->slot[0].mid[0].p = 'p';
+  (envSlotPP)[0]->slot[0].mid[0].p[0] = 'r';
+  *(envSlotPP)[0]->slot[0].mid[0].p = 'r';
+  envSlotPP[1]->slot[0].mid[0].p[0] = 'n';
+  envSlotPP[0]->slot[1].mid[0].p[0] = 'n';
+  envSlotPP[0]->slot[0].mid[1].p[0] = 'n';
+  ((envSlotPP))[0]->slot[0].mid[0].p[0] = 'c';
+  envSlotPP[0]->slot = 0;
+  envSlotPP[0]->slot[0].mid[0].p[0] = 'm';
+}
+void envRackDotRow(void) {
+  struct EnvRack row[2];
+  char *q;
+  int envIdx;
+  row[0].slot[0].mid[0].p = getenv("A");
+  row[0].slot[0].mid[0].p[0] = 'x';
+  *row[0].slot[0].mid[0].p = 'y';
+  q = row[0].slot[0].mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (row[0]).slot[0].mid[0].p[0] = 'p';
+  *(row[0]).slot[0].mid[0].p = 'p';
+  (row)[0].slot[0].mid[0].p[0] = 'r';
+  *(row)[0].slot[0].mid[0].p = 'r';
+  row[1].slot[0].mid[0].p[0] = 'n';
+  row[0].slot[1].mid[0].p[0] = 'n';
+  row[0].slot[0].mid[1].p[0] = 'n';
+  ((row))[0].slot[0].mid[0].p[0] = 'c';
+  sizeof(row)[0].slot[0].mid[0].p[0] = 'c';
+  row[0].slot = 0;
+  row[0].slot[0].mid[0].p[0] = 'm';
+  row[0].slot[0].mid[0].p = getenv("B");
+  row[0].slot[0].mid[0].p[0] = 'b';
+  envIdx = 1;
+  row[envIdx].slot[0].mid[0].p = getenv("C");
+  row[envIdx].slot[0].mid[0].p[0] = 'n';
+  row[0].slot[envIdx].mid[0].p = getenv("D");
+  row[0].slot[envIdx].mid[0].p[0] = 'n';
+  row[0].slot[0].mid[envIdx].p = getenv("E");
+  row[0].slot[0].mid[envIdx].p[0] = 'n';
+}
+void envRackDotPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *envDotPtr;
+  envDotPtr = &box;
+  envDotPtr[0].slot[0].mid[0].p = getenv("A");
+  envDotPtr[0].slot[0].mid[0].p[0] = 'x';
+  *envDotPtr[0].slot[0].mid[0].p = 'y';
+  (envDotPtr[0]).slot[0].mid[0].p[0] = 'p';
+  *(envDotPtr[0]).slot[0].mid[0].p = 'p';
+  (envDotPtr)[0].slot[0].mid[0].p[0] = 'r';
+  *(envDotPtr)[0].slot[0].mid[0].p = 'r';
+  envDotPtr[1].slot[0].mid[0].p[0] = 'n';
+  envDotPtr[0].slot[1].mid[0].p[0] = 'n';
+  envDotPtr[0].slot[0].mid[1].p[0] = 'n';
+  ((envDotPtr))[0].slot[0].mid[0].p[0] = 'c';
+  envDotPtr[0].slot = 0;
+  envDotPtr[0].slot[0].mid[0].p[0] = 'm';
+}
+void envSlotParenDot(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  (box.slot)[0].mid[0].p = getenv("A");
+  (box.slot)[0].mid[0].p[0] = 'x';
+  *(box.slot)[0].mid[0].p = 'y';
+  q = (box.slot)[0].mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot[0]).mid[0].p[0] = 'p';
+  *(box.slot[0]).mid[0].p = 'p';
+  (box.slot)[1].mid[0].p[0] = 'n';
+  (box.slot[1]).mid[0].p[0] = 'n';
+  (box.slot[0]).mid[1].p[0] = 'n';
+  ((box.slot))[0].mid[0].p[0] = 'c';
+  sizeof(box.slot)[0].mid[0].p[0] = 'c';
+  box.slot = 0;
+  (box.slot)[0].mid[0].p[0] = 'm';
+  (box.slot)[0].mid[0].p = getenv("B");
+  (box.slot)[0].mid[0].p[0] = 'b';
+  envIdx = 1;
+  (box.slot)[envIdx].mid[0].p = getenv("C");
+  (box.slot)[envIdx].mid[0].p[0] = 'n';
+  (box.slot[0]).mid[envIdx].p = getenv("D");
+  (box.slot[0]).mid[envIdx].p[0] = 'n';
+}
+void envSlotParenArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *parenPtr;
+  parenPtr = &box;
+  (parenPtr->slot)[0].mid[0].p = getenv("A");
+  (parenPtr->slot)[0].mid[0].p[0] = 'x';
+  *(parenPtr->slot)[0].mid[0].p = 'y';
+  (parenPtr->slot[0]).mid[0].p[0] = 'p';
+  *(parenPtr->slot[0]).mid[0].p = 'p';
+  (parenPtr->slot)[1].mid[0].p[0] = 'n';
+  (parenPtr->slot[0]).mid[1].p[0] = 'n';
+  ((parenPtr->slot))[0].mid[0].p[0] = 'c';
+  parenPtr->slot = 0;
+  (parenPtr->slot)[0].mid[0].p[0] = 'm';
+}
+void envSlotObjParen(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  (box).slot[0].mid[0].p = getenv("A");
+  (box).slot[0].mid[0].p[0] = 'x';
+  *(box).slot[0].mid[0].p = 'y';
+  q = (box).slot[0].mid[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box).slot[1].mid[0].p[0] = 'n';
+  (box).slot[0].mid[1].p[0] = 'n';
+  ((box)).slot[0].mid[0].p[0] = 'c';
+  sizeof(box).slot[0].mid[0].p[0] = 'c';
+  (box).slot = 0;
+  (box).slot[0].mid[0].p[0] = 'm';
+  (box).slot[0].mid[0].p = getenv("B");
+  (box).slot[0].mid[0].p[0] = 'b';
+  envIdx = 1;
+  (box).slot[envIdx].mid[0].p = getenv("C");
+  (box).slot[envIdx].mid[0].p[0] = 'n';
+  (box).slot[0].mid[envIdx].p = getenv("D");
+  (box).slot[0].mid[envIdx].p[0] = 'n';
+}
+void envSlotObjParenPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *objParenPtr;
+  objParenPtr = &box;
+  (objParenPtr)->slot[0].mid[0].p = getenv("A");
+  (objParenPtr)->slot[0].mid[0].p[0] = 'x';
+  *(objParenPtr)->slot[0].mid[0].p = 'y';
+  (objParenPtr)->slot[1].mid[0].p[0] = 'n';
+  (objParenPtr)->slot[0].mid[1].p[0] = 'n';
+  ((objParenPtr))->slot[0].mid[0].p[0] = 'c';
+  objParenPtr->slot = 0;
+  (objParenPtr)->slot[0].mid[0].p[0] = 'm';
+}
+void envSlotWholeParen(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = (box.slot[0].mid[0].p);
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot[0].mid[0].p)[0] = 'x';
+  *(box.slot[0].mid[0].p) = 'y';
+  ((box.slot[0].mid[0].p))[0] = 'c';
+  *((box.slot[0].mid[0].p)) = 'c';
+  (box.slot[1].mid[0].p)[0] = 'n';
+  box.slot = 0;
+  (box.slot[0].mid[0].p)[0] = 'm';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  (box.slot[envIdx].mid[0].p)[0] = 'n';
+}
+void envSlotWholeArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *wholePtr;
+  char *q;
+  wholePtr = &box;
+  wholePtr->slot[0].mid[0].p = getenv("A");
+  q = (wholePtr->slot[0].mid[0].p);
+  q[0] = 'z';
+  (wholePtr->slot[0].mid[0].p)[0] = 'x';
+  *(wholePtr->slot[0].mid[0].p) = 'y';
+  ((wholePtr->slot[0].mid[0].p))[0] = 'c';
+  wholePtr->slot = 0;
+  (wholePtr->slot[0].mid[0].p)[0] = 'm';
+}
+void envSlotCloseParen(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  (box.slot[0].mid[0]).p = getenv("A");
+  (box.slot[0].mid[0]).p[0] = 'x';
+  *(box.slot[0].mid[0]).p = 'y';
+  q = (box.slot[0].mid[0]).p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot[1].mid[0]).p[0] = 'n';
+  (box.slot[0].mid[1]).p[0] = 'n';
+  ((box.slot[0].mid[0])).p[0] = 'c';
+  sizeof(box.slot[0].mid[0]).p[0] = 'c';
+  box.slot = 0;
+  (box.slot[0].mid[0]).p[0] = 'm';
+  (box.slot[0].mid[0]).p = getenv("B");
+  (box.slot[0].mid[0]).p[0] = 'b';
+  envIdx = 1;
+  (box.slot[envIdx].mid[0]).p = getenv("C");
+  (box.slot[envIdx].mid[0]).p[0] = 'n';
+  (box.slot[0].mid[envIdx]).p = getenv("D");
+  (box.slot[0].mid[envIdx]).p[0] = 'n';
+}
+void envSlotCloseArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *closePtr;
+  closePtr = &box;
+  (closePtr->slot[0].mid[0]).p = getenv("A");
+  (closePtr->slot[0].mid[0]).p[0] = 'x';
+  *(closePtr->slot[0].mid[0]).p = 'y';
+  (closePtr->slot[1].mid[0]).p[0] = 'n';
+  (closePtr->slot[0].mid[1]).p[0] = 'n';
+  ((closePtr->slot[0].mid[0])).p[0] = 'c';
+  closePtr->slot = 0;
+  (closePtr->slot[0].mid[0]).p[0] = 'm';
+}
+void envSlotMidParen(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  (box.slot[0].mid)[0].p = getenv("A");
+  (box.slot[0].mid)[0].p[0] = 'x';
+  *(box.slot[0].mid)[0].p = 'y';
+  q = (box.slot[0].mid)[0].p;
+  q[0] = 'z';
+  *q = 'z';
+  (box.slot[1].mid)[0].p[0] = 'n';
+  (box.slot[0].mid)[1].p[0] = 'n';
+  ((box.slot[0].mid))[0].p[0] = 'c';
+  sizeof(box.slot[0].mid)[0].p[0] = 'c';
+  box.slot = 0;
+  (box.slot[0].mid)[0].p[0] = 'm';
+  (box.slot[0].mid)[0].p = getenv("B");
+  (box.slot[0].mid)[0].p[0] = 'b';
+  envIdx = 1;
+  (box.slot[envIdx].mid)[0].p = getenv("C");
+  (box.slot[envIdx].mid)[0].p[0] = 'n';
+  (box.slot[0].mid)[envIdx].p = getenv("D");
+  (box.slot[0].mid)[envIdx].p[0] = 'n';
+}
+void envSlotMidArrow(void) {
+  struct EnvRack box;
+  struct EnvRack *midPtr;
+  midPtr = &box;
+  (midPtr->slot[0].mid)[0].p = getenv("A");
+  (midPtr->slot[0].mid)[0].p[0] = 'x';
+  *(midPtr->slot[0].mid)[0].p = 'y';
+  (midPtr->slot[1].mid)[0].p[0] = 'n';
+  (midPtr->slot[0].mid)[1].p[0] = 'n';
+  ((midPtr->slot[0].mid))[0].p[0] = 'c';
+  midPtr->slot = 0;
+  (midPtr->slot[0].mid)[0].p[0] = 'm';
+}
+void envSlotInStar(void) {
+  struct EnvRack box;
+  char *q;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  (*box.slot[0].mid[0].p) = 'x';
+  (*box.slot[0].mid[0].p)[0] = 'y';
+  q = (*box.slot[0].mid[0].p);
+  q[0] = 'n';
+  ((*box.slot[0].mid[0].p)) = 'c';
+  ((*box.slot[0].mid[0].p))[0] = 'c';
+  (*box.slot[1].mid[0].p) = 'n';
+  (*box.slot[0].mid[1].p) = 'n';
+  box.slot = 0;
+  (*box.slot[0].mid[0].p) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  (*box.slot[0].mid[0].p) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  (*box.slot[envIdx].mid[0].p) = 'n';
+}
+void envSlotInStarPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *starPtr;
+  starPtr = &box;
+  starPtr->slot[0].mid[0].p = getenv("A");
+  (*starPtr->slot[0].mid[0].p) = 'x';
+  (*starPtr->slot[0].mid[0].p)[0] = 'y';
+  ((*starPtr->slot[0].mid[0].p)) = 'c';
+  (*starPtr->slot[1].mid[0].p) = 'n';
+  starPtr->slot = 0;
+  (*starPtr->slot[0].mid[0].p) = 'm';
+}
+void envSlotWrapSub(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  ((box.slot[0].mid[0].p)[0]) = 'x';
+  (((box.slot[0].mid[0].p)[0])) = 'c';
+  ((box.slot[1].mid[0].p)[0]) = 'n';
+  ((box.slot[0].mid[1].p)[0]) = 'n';
+  box.slot = 0;
+  ((box.slot[0].mid[0].p)[0]) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  ((box.slot[0].mid[0].p)[0]) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  ((box.slot[envIdx].mid[0].p)[0]) = 'n';
+}
+void envSlotWrapSubPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *wrapPtr;
+  wrapPtr = &box;
+  wrapPtr->slot[0].mid[0].p = getenv("A");
+  ((wrapPtr->slot[0].mid[0].p)[0]) = 'x';
+  (((wrapPtr->slot[0].mid[0].p)[0])) = 'c';
+  ((wrapPtr->slot[1].mid[0].p)[0]) = 'n';
+  wrapPtr->slot = 0;
+  ((wrapPtr->slot[0].mid[0].p)[0]) = 'm';
+}
+void envSlotOuterSub(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  ((box.slot[0].mid[0]).p[0]) = 'x';
+  (((box.slot[0].mid[0]).p[0])) = 'c';
+  ((box.slot[1].mid[0]).p[0]) = 'n';
+  ((box.slot[0].mid[1]).p[0]) = 'n';
+  box.slot = 0;
+  ((box.slot[0].mid[0]).p[0]) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  ((box.slot[0].mid[0]).p[0]) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  ((box.slot[envIdx].mid[0]).p[0]) = 'n';
+}
+void envSlotOuterSubPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *outerPtr;
+  outerPtr = &box;
+  outerPtr->slot[0].mid[0].p = getenv("A");
+  ((outerPtr->slot[0].mid[0]).p[0]) = 'x';
+  (((outerPtr->slot[0].mid[0]).p[0])) = 'c';
+  ((outerPtr->slot[1].mid[0]).p[0]) = 'n';
+  outerPtr->slot = 0;
+  ((outerPtr->slot[0].mid[0]).p[0]) = 'm';
+}
+void envSlotStarSub(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *(box.slot[0].mid[0]).p[0] = 'x';
+  *((box.slot[0].mid[0])).p[0] = 'c';
+  *(box.slot[1].mid[0]).p[0] = 'n';
+  *(box.slot[0].mid[1]).p[0] = 'n';
+  box.slot = 0;
+  *(box.slot[0].mid[0]).p[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *(box.slot[0].mid[0]).p[0] = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *(box.slot[envIdx].mid[0]).p[0] = 'n';
+}
+void envSlotStarSubPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *starSubPtr;
+  starSubPtr = &box;
+  starSubPtr->slot[0].mid[0].p = getenv("A");
+  *(starSubPtr->slot[0].mid[0]).p[0] = 'x';
+  *((starSubPtr->slot[0].mid[0])).p[0] = 'c';
+  *(starSubPtr->slot[1].mid[0]).p[0] = 'n';
+  starSubPtr->slot = 0;
+  *(starSubPtr->slot[0].mid[0]).p[0] = 'm';
+}
+void envSlotOutStar(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *((box.slot[0].mid[0]).p[0]) = 'x';
+  *(((box.slot[0].mid[0]).p[0])) = 'c';
+  *((box.slot[1].mid[0]).p[0]) = 'n';
+  *((box.slot[0].mid[1]).p[0]) = 'n';
+  box.slot = 0;
+  *((box.slot[0].mid[0]).p[0]) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *((box.slot[0].mid[0]).p[0]) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *((box.slot[envIdx].mid[0]).p[0]) = 'n';
+}
+void envSlotOutStarPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *outStarPtr;
+  outStarPtr = &box;
+  outStarPtr->slot[0].mid[0].p = getenv("A");
+  *((outStarPtr->slot[0].mid[0]).p[0]) = 'x';
+  *(((outStarPtr->slot[0].mid[0]).p[0])) = 'c';
+  *((outStarPtr->slot[1].mid[0]).p[0]) = 'n';
+  outStarPtr->slot = 0;
+  *((outStarPtr->slot[0].mid[0]).p[0]) = 'm';
+}
+void envSlotEqStar(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *((box.slot[0].mid[0]).p) = 'x';
+  *(((box.slot[0].mid[0]).p)) = 'c';
+  *((box.slot[1].mid[0]).p) = 'n';
+  *((box.slot[0].mid[1]).p) = 'n';
+  box.slot = 0;
+  *((box.slot[0].mid[0]).p) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *((box.slot[0].mid[0]).p) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *((box.slot[envIdx].mid[0]).p) = 'n';
+}
+void envSlotEqStarPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *eqStarPtr;
+  eqStarPtr = &box;
+  eqStarPtr->slot[0].mid[0].p = getenv("A");
+  *((eqStarPtr->slot[0].mid[0]).p) = 'x';
+  *(((eqStarPtr->slot[0].mid[0]).p)) = 'c';
+  *((eqStarPtr->slot[1].mid[0]).p) = 'n';
+  eqStarPtr->slot = 0;
+  *((eqStarPtr->slot[0].mid[0]).p) = 'm';
+}
+void envSlotMidStar(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *(box.slot[0].mid)[0].p[0] = 'x';
+  *((box.slot[0].mid))[0].p[0] = 'c';
+  *(box.slot[1].mid)[0].p[0] = 'n';
+  *(box.slot[0].mid)[1].p[0] = 'n';
+  box.slot = 0;
+  *(box.slot[0].mid)[0].p[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *(box.slot[0].mid)[0].p[0] = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *(box.slot[envIdx].mid)[0].p[0] = 'n';
+}
+void envSlotMidStarPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *midStarPtr;
+  midStarPtr = &box;
+  midStarPtr->slot[0].mid[0].p = getenv("A");
+  *(midStarPtr->slot[0].mid)[0].p[0] = 'x';
+  *((midStarPtr->slot[0].mid))[0].p[0] = 'c';
+  *(midStarPtr->slot[1].mid)[0].p[0] = 'n';
+  midStarPtr->slot = 0;
+  *(midStarPtr->slot[0].mid)[0].p[0] = 'm';
+}
+void envSlotOutMid(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *((box.slot[0].mid)[0].p[0]) = 'x';
+  *(((box.slot[0].mid)[0].p[0])) = 'c';
+  *((box.slot[1].mid)[0].p[0]) = 'n';
+  *((box.slot[0].mid)[1].p[0]) = 'n';
+  box.slot = 0;
+  *((box.slot[0].mid)[0].p[0]) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *((box.slot[0].mid)[0].p[0]) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *((box.slot[envIdx].mid)[0].p[0]) = 'n';
+}
+void envSlotOutMidPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *outMidPtr;
+  outMidPtr = &box;
+  outMidPtr->slot[0].mid[0].p = getenv("A");
+  *((outMidPtr->slot[0].mid)[0].p[0]) = 'x';
+  *(((outMidPtr->slot[0].mid)[0].p[0])) = 'c';
+  *((outMidPtr->slot[1].mid)[0].p[0]) = 'n';
+  outMidPtr->slot = 0;
+  *((outMidPtr->slot[0].mid)[0].p[0]) = 'm';
+}
+void envSlotEqMid(void) {
+  struct EnvRack box;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  *((box.slot[0].mid)[0].p) = 'x';
+  *(((box.slot[0].mid)[0].p)) = 'c';
+  *((box.slot[1].mid)[0].p) = 'n';
+  *((box.slot[0].mid)[1].p) = 'n';
+  box.slot = 0;
+  *((box.slot[0].mid)[0].p) = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  *((box.slot[0].mid)[0].p) = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  *((box.slot[envIdx].mid)[0].p) = 'n';
+}
+void envSlotEqMidPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *eqMidPtr;
+  eqMidPtr = &box;
+  eqMidPtr->slot[0].mid[0].p = getenv("A");
+  *((eqMidPtr->slot[0].mid)[0].p) = 'x';
+  *(((eqMidPtr->slot[0].mid)[0].p)) = 'c';
+  *((eqMidPtr->slot[1].mid)[0].p) = 'n';
+  eqMidPtr->slot = 0;
+  *((eqMidPtr->slot[0].mid)[0].p) = 'm';
+}
+void envSlotCopyClose(void) {
+  struct EnvRack box;
+  char *q;
+  char *envWrap;
+  char *envOther;
+  char *envStar;
+  char *envGone;
+  char *envNamed;
+  char *envCall;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot[0].mid[0]).p);
+  q[0] = 'x';
+  *q = 'y';
+  envWrap = (((box.slot[0].mid[0]).p));
+  envWrap[0] = 'c';
+  envOther = ((box.slot[1].mid[0]).p);
+  envOther[0] = 'n';
+  envOther = ((box.slot[0].mid[1]).p);
+  envOther[0] = 'n';
+  envStar = *((box.slot[0].mid[0]).p);
+  envStar[0] = 'c';
+  envCall = sizeof(box.slot[0].mid[0]).p;
+  envCall[0] = 'c';
+  box.slot = 0;
+  envGone = ((box.slot[0].mid[0]).p);
+  envGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot[0].mid[0]).p);
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envNamed = ((box.slot[envIdx].mid[0]).p);
+  envNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envNamed = ((box.slot[0].mid[envIdx]).p);
+  envNamed[0] = 'n';
+}
+void envSlotCopyClosePtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyClosePtr;
+  char *q;
+  char *envWrap;
+  char *envOther;
+  char *envGone;
+  copyClosePtr = &box;
+  copyClosePtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyClosePtr->slot[0].mid[0]).p);
+  q[0] = 'x';
+  *q = 'y';
+  envWrap = (((copyClosePtr->slot[0].mid[0]).p));
+  envWrap[0] = 'c';
+  envOther = ((copyClosePtr->slot[1].mid[0]).p);
+  envOther[0] = 'n';
+  copyClosePtr->slot = 0;
+  envGone = ((copyClosePtr->slot[0].mid[0]).p);
+  envGone[0] = 'm';
+}
+void envSlotCopyMid(void) {
+  struct EnvRack box;
+  char *q;
+  char *envMidWrap;
+  char *envMidOther;
+  char *envMidStar;
+  char *envMidCall;
+  char *envMidGone;
+  char *envMidNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot[0].mid)[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envMidWrap = (((box.slot[0].mid)[0].p));
+  envMidWrap[0] = 'c';
+  envMidOther = ((box.slot[1].mid)[0].p);
+  envMidOther[0] = 'n';
+  envMidOther = ((box.slot[0].mid)[1].p);
+  envMidOther[0] = 'n';
+  envMidStar = *((box.slot[0].mid)[0].p);
+  envMidStar[0] = 'c';
+  envMidCall = sizeof((box.slot[0].mid)[0].p);
+  envMidCall[0] = 'c';
+  box.slot = 0;
+  envMidGone = ((box.slot[0].mid)[0].p);
+  envMidGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot[0].mid)[0].p);
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envMidNamed = ((box.slot[envIdx].mid)[0].p);
+  envMidNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envMidNamed = ((box.slot[0].mid)[envIdx].p);
+  envMidNamed[0] = 'n';
+}
+void envSlotCopyMidPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyMidPtr;
+  char *q;
+  char *envMidWrap;
+  char *envMidOther;
+  char *envMidGone;
+  copyMidPtr = &box;
+  copyMidPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyMidPtr->slot[0].mid)[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envMidWrap = (((copyMidPtr->slot[0].mid)[0].p));
+  envMidWrap[0] = 'c';
+  envMidOther = ((copyMidPtr->slot[1].mid)[0].p);
+  envMidOther[0] = 'n';
+  copyMidPtr->slot = 0;
+  envMidGone = ((copyMidPtr->slot[0].mid)[0].p);
+  envMidGone[0] = 'm';
+}
+void envSlotCopySlot(void) {
+  struct EnvRack box;
+  char *q;
+  char *envSlotWrap;
+  char *envSlotOther;
+  char *envSlotStar;
+  char *envSlotCall;
+  char *envSlotGone;
+  char *envSlotNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot)[0].mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envSlotWrap = (((box.slot)[0].mid[0].p));
+  envSlotWrap[0] = 'c';
+  envSlotOther = ((box.slot)[1].mid[0].p);
+  envSlotOther[0] = 'n';
+  envSlotOther = ((box.slot)[0].mid[1].p);
+  envSlotOther[0] = 'n';
+  envSlotStar = *((box.slot)[0].mid[0].p);
+  envSlotStar[0] = 'c';
+  envSlotCall = sizeof((box.slot)[0].mid[0].p);
+  envSlotCall[0] = 'c';
+  box.slot = 0;
+  envSlotGone = ((box.slot)[0].mid[0].p);
+  envSlotGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot)[0].mid[0].p);
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envSlotNamed = ((box.slot)[envIdx].mid[0].p);
+  envSlotNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envSlotNamed = ((box.slot)[0].mid[envIdx].p);
+  envSlotNamed[0] = 'n';
+}
+void envSlotCopySlotPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copySlotPtr;
+  char *q;
+  char *envSlotWrap;
+  char *envSlotOther;
+  char *envSlotGone;
+  copySlotPtr = &box;
+  copySlotPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copySlotPtr->slot)[0].mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envSlotWrap = (((copySlotPtr->slot)[0].mid[0].p));
+  envSlotWrap[0] = 'c';
+  envSlotOther = ((copySlotPtr->slot)[1].mid[0].p);
+  envSlotOther[0] = 'n';
+  copySlotPtr->slot = 0;
+  envSlotGone = ((copySlotPtr->slot)[0].mid[0].p);
+  envSlotGone[0] = 'm';
+}
+void envSlotCopyObj(void) {
+  struct EnvRack box;
+  char *q;
+  char *envObjWrap;
+  char *envObjOther;
+  char *envObjStar;
+  char *envObjCall;
+  char *envObjGone;
+  char *envObjNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box).slot[0].mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envObjWrap = (((box).slot[0].mid[0].p));
+  envObjWrap[0] = 'c';
+  envObjOther = ((box).slot[1].mid[0].p);
+  envObjOther[0] = 'n';
+  envObjOther = ((box).slot[0].mid[1].p);
+  envObjOther[0] = 'n';
+  envObjStar = *((box).slot[0].mid[0].p);
+  envObjStar[0] = 'c';
+  envObjCall = sizeof((box).slot[0].mid[0].p);
+  envObjCall[0] = 'c';
+  box.slot = 0;
+  envObjGone = ((box).slot[0].mid[0].p);
+  envObjGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box).slot[0].mid[0].p);
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envObjNamed = ((box).slot[envIdx].mid[0].p);
+  envObjNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envObjNamed = ((box).slot[0].mid[envIdx].p);
+  envObjNamed[0] = 'n';
+}
+void envSlotCopyObjPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyObjPtr;
+  char *q;
+  char *envObjWrap;
+  char *envObjOther;
+  char *envObjGone;
+  copyObjPtr = &box;
+  copyObjPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyObjPtr)->slot[0].mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envObjWrap = (((copyObjPtr)->slot[0].mid[0].p));
+  envObjWrap[0] = 'c';
+  envObjOther = ((copyObjPtr)->slot[1].mid[0].p);
+  envObjOther[0] = 'n';
+  copyObjPtr->slot = 0;
+  envObjGone = ((copyObjPtr)->slot[0].mid[0].p);
+  envObjGone[0] = 'm';
+}
+void envSlotCopyFirst(void) {
+  struct EnvRack box;
+  char *q;
+  char *envFirstWrap;
+  char *envFirstOther;
+  char *envFirstStar;
+  char *envFirstCall;
+  char *envFirstGone;
+  char *envFirstNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot[0]).mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envFirstWrap = (((box.slot[0]).mid[0].p));
+  envFirstWrap[0] = 'c';
+  envFirstOther = ((box.slot[1]).mid[0].p);
+  envFirstOther[0] = 'n';
+  envFirstOther = ((box.slot[0]).mid[1].p);
+  envFirstOther[0] = 'n';
+  envFirstStar = *((box.slot[0]).mid[0].p);
+  envFirstStar[0] = 'c';
+  envFirstCall = sizeof((box.slot[0]).mid[0].p);
+  envFirstCall[0] = 'c';
+  box.slot = 0;
+  envFirstGone = ((box.slot[0]).mid[0].p);
+  envFirstGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot[0]).mid[0].p);
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envFirstNamed = ((box.slot[envIdx]).mid[0].p);
+  envFirstNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envFirstNamed = ((box.slot[0]).mid[envIdx].p);
+  envFirstNamed[0] = 'n';
+}
+void envSlotCopyFirstPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyFirstPtr;
+  char *q;
+  char *envFirstWrap;
+  char *envFirstOther;
+  char *envFirstGone;
+  copyFirstPtr = &box;
+  copyFirstPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyFirstPtr->slot[0]).mid[0].p);
+  q[0] = 'x';
+  *q = 'y';
+  envFirstWrap = (((copyFirstPtr->slot[0]).mid[0].p));
+  envFirstWrap[0] = 'c';
+  envFirstOther = ((copyFirstPtr->slot[1]).mid[0].p);
+  envFirstOther[0] = 'n';
+  copyFirstPtr->slot = 0;
+  envFirstGone = ((copyFirstPtr->slot[0]).mid[0].p);
+  envFirstGone[0] = 'm';
+}
+void envSlotCopySub(void) {
+  struct EnvRack box;
+  char *q;
+  char *envSubWrap;
+  char *envSubOther;
+  char *envSubStar;
+  char *envSubCall;
+  char *envSubGone;
+  char *envSubNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = (box.slot[0]).mid[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envSubWrap = (((box.slot[0]).mid[0].p));
+  envSubWrap[0] = 'c';
+  envSubOther = (box.slot[1]).mid[0].p;
+  envSubOther[0] = 'n';
+  envSubOther = (box.slot[0]).mid[1].p;
+  envSubOther[0] = 'n';
+  envSubStar = *(box.slot[0]).mid[0].p;
+  envSubStar[0] = 'c';
+  envSubCall = sizeof(box.slot[0]).mid[0].p;
+  envSubCall[0] = 'c';
+  box.slot = 0;
+  envSubGone = (box.slot[0]).mid[0].p;
+  envSubGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = (box.slot[0]).mid[0].p;
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envSubNamed = (box.slot[envIdx]).mid[0].p;
+  envSubNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envSubNamed = (box.slot[0]).mid[envIdx].p;
+  envSubNamed[0] = 'n';
+}
+void envSlotCopySubPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copySubPtr;
+  char *q;
+  char *envSubWrap;
+  char *envSubOther;
+  char *envSubGone;
+  copySubPtr = &box;
+  copySubPtr->slot[0].mid[0].p = getenv("A");
+  q = (copySubPtr->slot[0]).mid[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envSubWrap = (((copySubPtr->slot[0]).mid[0].p));
+  envSubWrap[0] = 'c';
+  envSubOther = (copySubPtr->slot[1]).mid[0].p;
+  envSubOther[0] = 'n';
+  copySubPtr->slot = 0;
+  envSubGone = (copySubPtr->slot[0]).mid[0].p;
+  envSubGone[0] = 'm';
+}
+void envSlotCopyPair(void) {
+  struct EnvRack box;
+  char *q;
+  char *envPairWrap;
+  char *envPairOther;
+  char *envPairStar;
+  char *envPairCall;
+  char *envPairGone;
+  char *envPairNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot[0]).mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envPairWrap = (((box.slot[0]).mid))[0].p;
+  envPairWrap[0] = 'c';
+  envPairOther = ((box.slot[1]).mid)[0].p;
+  envPairOther[0] = 'n';
+  envPairOther = ((box.slot[0]).mid)[1].p;
+  envPairOther[0] = 'n';
+  envPairStar = *((box.slot[0]).mid)[0].p;
+  envPairStar[0] = 'c';
+  envPairCall = sizeof((box.slot[0]).mid)[0].p;
+  envPairCall[0] = 'c';
+  box.slot = 0;
+  envPairGone = ((box.slot[0]).mid)[0].p;
+  envPairGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot[0]).mid)[0].p;
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envPairNamed = ((box.slot[envIdx]).mid)[0].p;
+  envPairNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envPairNamed = ((box.slot[0]).mid)[envIdx].p;
+  envPairNamed[0] = 'n';
+}
+void envSlotCopyPairPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyPairPtr;
+  char *q;
+  char *envPairWrap;
+  char *envPairOther;
+  char *envPairGone;
+  copyPairPtr = &box;
+  copyPairPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyPairPtr->slot[0]).mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envPairWrap = (((copyPairPtr->slot[0]).mid))[0].p;
+  envPairWrap[0] = 'c';
+  envPairOther = ((copyPairPtr->slot[1]).mid)[0].p;
+  envPairOther[0] = 'n';
+  copyPairPtr->slot = 0;
+  envPairGone = ((copyPairPtr->slot[0]).mid)[0].p;
+  envPairGone[0] = 'm';
+}
+void envSlotCopyObjMid(void) {
+  struct EnvRack box;
+  char *q;
+  char *envObjMidWrap;
+  char *envObjMidOther;
+  char *envObjMidStar;
+  char *envObjMidCall;
+  char *envObjMidGone;
+  char *envObjMidNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box).slot[0].mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envObjMidWrap = (((box).slot[0].mid))[0].p;
+  envObjMidWrap[0] = 'c';
+  envObjMidOther = ((box).slot[1].mid)[0].p;
+  envObjMidOther[0] = 'n';
+  envObjMidOther = ((box).slot[0].mid)[1].p;
+  envObjMidOther[0] = 'n';
+  envObjMidStar = *((box).slot[0].mid)[0].p;
+  envObjMidStar[0] = 'c';
+  envObjMidCall = sizeof((box).slot[0].mid)[0].p;
+  envObjMidCall[0] = 'c';
+  box.slot = 0;
+  envObjMidGone = ((box).slot[0].mid)[0].p;
+  envObjMidGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box).slot[0].mid)[0].p;
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envObjMidNamed = ((box).slot[envIdx].mid)[0].p;
+  envObjMidNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envObjMidNamed = ((box).slot[0].mid)[envIdx].p;
+  envObjMidNamed[0] = 'n';
+}
+void envSlotCopyObjMidPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copyObjMidPtr;
+  char *q;
+  char *envObjMidWrap;
+  char *envObjMidOther;
+  char *envObjMidGone;
+  copyObjMidPtr = &box;
+  copyObjMidPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copyObjMidPtr)->slot[0].mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envObjMidWrap = (((copyObjMidPtr)->slot[0].mid))[0].p;
+  envObjMidWrap[0] = 'c';
+  envObjMidOther = ((copyObjMidPtr)->slot[1].mid)[0].p;
+  envObjMidOther[0] = 'n';
+  copyObjMidPtr->slot = 0;
+  envObjMidGone = ((copyObjMidPtr)->slot[0].mid)[0].p;
+  envObjMidGone[0] = 'm';
+}
+void envSlotCopySlotMid(void) {
+  struct EnvRack box;
+  char *q;
+  char *envCopySlotWrap;
+  char *envCopySlotOther;
+  char *envCopySlotStar;
+  char *envCopySlotCall;
+  char *envCopySlotGone;
+  char *envCopySlotNamed;
+  int envIdx;
+  box.slot[0].mid[0].p = getenv("A");
+  q = ((box.slot)[0].mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envCopySlotWrap = (((box.slot)[0].mid))[0].p;
+  envCopySlotWrap[0] = 'c';
+  envCopySlotOther = ((box.slot)[1].mid)[0].p;
+  envCopySlotOther[0] = 'n';
+  envCopySlotOther = ((box.slot)[0].mid)[1].p;
+  envCopySlotOther[0] = 'n';
+  envCopySlotStar = *((box.slot)[0].mid)[0].p;
+  envCopySlotStar[0] = 'c';
+  envCopySlotCall = sizeof((box.slot)[0].mid)[0].p;
+  envCopySlotCall[0] = 'c';
+  box.slot = 0;
+  envCopySlotGone = ((box.slot)[0].mid)[0].p;
+  envCopySlotGone[0] = 'm';
+  box.slot[0].mid[0].p = getenv("B");
+  q = ((box.slot)[0].mid)[0].p;
+  q[0] = 'b';
+  *q = 'b';
+  envIdx = 1;
+  box.slot[envIdx].mid[0].p = getenv("C");
+  envCopySlotNamed = ((box.slot)[envIdx].mid)[0].p;
+  envCopySlotNamed[0] = 'n';
+  box.slot[0].mid[envIdx].p = getenv("D");
+  envCopySlotNamed = ((box.slot)[0].mid)[envIdx].p;
+  envCopySlotNamed[0] = 'n';
+}
+void envSlotCopySlotMidPtr(void) {
+  struct EnvRack box;
+  struct EnvRack *copySlotMidPtr;
+  char *q;
+  char *envCopySlotWrap;
+  char *envCopySlotOther;
+  char *envCopySlotGone;
+  copySlotMidPtr = &box;
+  copySlotMidPtr->slot[0].mid[0].p = getenv("A");
+  q = ((copySlotMidPtr->slot)[0].mid)[0].p;
+  q[0] = 'x';
+  *q = 'y';
+  envCopySlotWrap = (((copySlotMidPtr->slot)[0].mid))[0].p;
+  envCopySlotWrap[0] = 'c';
+  envCopySlotOther = ((copySlotMidPtr->slot)[1].mid)[0].p;
+  envCopySlotOther[0] = 'n';
+  copySlotMidPtr->slot = 0;
+  envCopySlotGone = ((copySlotMidPtr->slot)[0].mid)[0].p;
+  envCopySlotGone[0] = 'm';
 }
 void envKeptRead(void) {
   const char *p;
@@ -803,6 +6387,12 @@ struct Pair barePair = 0;
 struct Pair *pairPtr = 0;
 struct Pair dupInit = { .n = 1, .n = 2 };
 struct Pair okInit = { .n = 1 };
+void commaStruct(void) {
+  struct Pair commaStA, *commaStB;
+  commaStB = 0;
+  struct Pair *commaStLead, commaStObj;
+  commaStObj = 0;
+}
 int dupArr[2] = { [0] = 1, [0] = 2 };
 int okArr[2] = { [0] = 1, [1] = 2 };
 int bracedArr[2] = { 0 };
@@ -821,6 +6411,1076 @@ void stripConst(const char *cmd) {
 void stripField(struct WordList *args, int i) {
   char *p;
   p = (char *)args->items[i];
+}
+struct WordGrid {
+  const char ***cells;
+};
+void stripGrid(struct WordGrid *args, int i, int j) {
+  char *p;
+  p = (char *)args->cells[i][j];
+}
+void keepGrid(struct WordGrid *args, int i, int j, int k) {
+  char *p;
+  const char *q;
+  p = (char *)args->cells[i];
+  q = (const char *)args->cells[i][j];
+  p = (char *)args->cells[i][j][k];
+}
+void stripItemsDeep(struct WordList *args, int i, int j) {
+  char *p;
+  p = (char *)args->items[i][j];
+}
+struct WordCube {
+  const char ****rows;
+};
+void stripCube(struct WordCube *args, int i, int j, int k) {
+  char *p;
+  p = (char *)args->rows[i][j][k];
+}
+void keepCube(struct WordCube *args, int i, int j, int k) {
+  char *p;
+  p = (char *)args->rows[i][j];
+  p = (char *)args->rows[i][j][k][i];
+}
+struct WordBox {
+  const char *boxName;
+};
+struct WordShelf {
+  struct WordBox box;
+};
+void stripShelf(struct WordShelf *args) {
+  char *p;
+  p = (char *)args->box.boxName;
+}
+void keepShelf(struct WordShelf *args) {
+  char *p;
+  const char *q;
+  q = (const char *)args->box.boxName;
+  p = (char *)args->box;
+}
+struct WordDeep {
+  struct WordShelf shelf;
+};
+void keepDeep(struct WordDeep *args) {
+  char *p;
+  p = (char *)args->shelf.box.boxName;
+}
+struct WordPtr {
+  struct WordBox *box;
+};
+void stripPtr(struct WordPtr *args) {
+  char *p;
+  p = (char *)args->box->boxName;
+}
+void keepPtr(struct WordPtr *args) {
+  char *p;
+  const char *q;
+  q = (const char *)args->box->boxName;
+  p = (char *)args->box.boxName;
+  p = (char *)args->box[0]->boxName;
+}
+void stripDot(struct WordPtr *args) {
+  char *p;
+  p = (char *)args->box[0].boxName;
+}
+void keepDot(struct WordPtr *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->box[0][1].boxName;
+  q = (const char *)args->box[0].boxName;
+}
+struct WordPtr2 {
+  struct WordBox **box;
+};
+void stripPtr2(struct WordPtr2 *args, int i) {
+  char *p;
+  p = (char *)args->box[i]->boxName;
+}
+void keepPtr2(struct WordPtr2 *args, int i, int j) {
+  char *p;
+  const char *q;
+  p = (char *)args->box->boxName;
+  q = (const char *)args->box[i]->boxName;
+  p = (char *)args->box[i][j]->boxName;
+  p = (char *)args->box[i].boxName;
+}
+void stripDot2(struct WordPtr2 *args, int i, int j) {
+  char *p;
+  p = (char *)args->box[i][j].boxName;
+}
+void keepDot2(struct WordPtr2 *args, int i, int j, int k) {
+  char *p;
+  const char *q;
+  p = (char *)args->box[i][j][k].boxName;
+  q = (const char *)args->box[i][j].boxName;
+}
+struct WordPtr3 {
+  struct WordBox ***box;
+};
+void stripPtr3(struct WordPtr3 *args, int i, int j) {
+  char *p;
+  p = (char *)args->box[i][j]->boxName;
+}
+void keepPtr3(struct WordPtr3 *args, int i, int j, int k) {
+  char *p;
+  const char *q;
+  p = (char *)args->box[i]->boxName;
+  q = (const char *)args->box[i][j]->boxName;
+  p = (char *)args->box[i][j][k]->boxName;
+}
+struct WordPtr4 {
+  struct WordBox ****box;
+};
+void stripPtr4(struct WordPtr4 *args, int i, int j, int k) {
+  char *p;
+  p = (char *)args->box[i][j][k]->boxName;
+}
+void keepPtr4(struct WordPtr4 *args, int i, int j, int k) {
+  char *p;
+  const char *q;
+  p = (char *)args->box[i][j]->boxName;
+  q = (const char *)args->box[i][j][k]->boxName;
+  p = (char *)args->box[i][j][k][i]->boxName;
+}
+struct WordPtr5 {
+  struct WordBox *****box;
+};
+void stripPtr5(struct WordPtr5 *args, int i, int j, int k) {
+  char *p;
+  p = (char *)args->box[i][j][k][i]->boxName;
+}
+void keepPtr5(struct WordPtr5 *args, int i, int j, int k) {
+  char *p;
+  const char *q;
+  p = (char *)args->box[i][j][k]->boxName;
+  q = (const char *)args->box[i][j][k][i]->boxName;
+  p = (char *)args->box[i][j][k][i][j]->boxName;
+}
+struct WordHop {
+  struct WordPtr *hop;
+};
+void stripHop(struct WordHop *args) {
+  char *p;
+  p = (char *)args->hop->box->boxName;
+}
+struct WordFar {
+  struct WordHop *far;
+};
+void stripFar(struct WordFar *args) {
+  char *p;
+  p = (char *)args->far->hop->box->boxName;
+}
+struct WordPast {
+  struct WordFar *past;
+};
+void stripPast(struct WordPast *args) {
+  char *p;
+  p = (char *)args->past->far->hop->box->boxName;
+}
+void keepPast(struct WordPast *args) {
+  char *p;
+  p = (char *)args->past.far->hop->box->boxName;
+}
+typedef const char *BoxTd;
+typedef char *BareTd;
+typedef volatile char *VolTd;
+void stripBox(BoxTd cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void keepBare(BareTd cmd) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void stripVol(VolTd cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void keepVol(VolTd cmd) {
+  volatile char *p;
+  p = (volatile char *)cmd;
+}
+void keepVolStar(VolTd *cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void soonVol(SoonVol cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+struct WordVolSoon {
+  SoonVol name;
+};
+void keepVolSoonMember(struct WordVolSoon *args) {
+  char *p;
+  p = (char *)args->name;
+}
+typedef volatile char *SoonVol;
+void volInFn(void) {
+  typedef volatile char *VolIn;
+  VolIn cmd;
+  char *p;
+  p = (char *)cmd;
+}
+VolIn volGone;
+void keepVolOut(void) {
+  char *p;
+  p = (char *)volGone;
+}
+typedef const volatile char *BothTd;
+void stripBoth(BothTd cmd) {
+  char *p;
+  volatile char *v;
+  const char *c;
+  p = (char *)cmd;
+  v = (volatile char *)cmd;
+  c = (const char *)cmd;
+}
+void keepBoth(BothTd cmd) {
+  const volatile char *p;
+  p = (const volatile char *)cmd;
+}
+struct WordVol {
+  VolTd name;
+};
+void stripVolMember(struct WordVol *args) {
+  char *p;
+  volatile char *q;
+  p = (char *)args->name;
+  q = (volatile char *)args->name;
+}
+struct WordVolStar {
+  VolTd *name;
+};
+void keepVolStarMember(struct WordVolStar *args) {
+  char *p;
+  p = (char *)args->name;
+}
+struct WordBoth {
+  BothTd name;
+};
+void stripBothMember(struct WordBoth *args) {
+  char *p;
+  p = (char *)args->name;
+}
+struct WordBothStar {
+  BothTd *name;
+};
+void stripBothStarMember(struct WordBothStar *args, int i) {
+  char *p;
+  const volatile char *q;
+  p = (char *)args->name[i];
+  q = (const volatile char *)args->name[i];
+  p = (char *)args->name;
+}
+void keepBoxStar(BoxTd *cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+struct WordTd {
+  BoxTd name;
+};
+void stripMember(struct WordTd *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->name;
+  q = (const char *)args->name;
+}
+struct WordBare {
+  BareTd name;
+};
+void keepBareMember(struct WordBare *args) {
+  char *p;
+  p = (char *)args->name;
+}
+struct WordBareStar {
+  BareTd *name;
+};
+void keepBareStarMember(struct WordBareStar *args, int i) {
+  char *p;
+  p = (char *)args->name[i];
+}
+struct WordStar {
+  BoxTd *name;
+};
+void keepStarMember(struct WordStar *args) {
+  char *p;
+  p = (char *)args->name;
+}
+void stripStarMember(struct WordStar *args, int i) {
+  char *p;
+  const char *q;
+  p = (char *)args->name[i];
+  q = (const char *)args->name[i];
+  p = (char *)args->name[i][i];
+}
+struct WordStarTwo {
+  BoxTd **name;
+};
+void stripStarTwoMember(struct WordStarTwo *args, int i, int j) {
+  char *p;
+  const char *q;
+  p = (char *)args->name[i][j];
+  q = (const char *)args->name[i][j];
+  p = (char *)args->name[i];
+  p = (char *)args->name;
+}
+void stripVolStarMember(struct WordVolStar *args, int i) {
+  char *p;
+  volatile char *q;
+  p = (char *)args->name[i];
+  q = (volatile char *)args->name[i];
+}
+void soonTd(SoonTd cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+struct WordSoon {
+  SoonTd name;
+};
+void keepSoonMember(struct WordSoon *args) {
+  char *p;
+  p = (char *)args->name;
+}
+typedef const char *SoonTd;
+void tdInFn(void) {
+  typedef const char *TdIn;
+  TdIn cmd;
+  char *p;
+  p = (char *)cmd;
+}
+TdIn tdGone;
+void keepTdOut(void) {
+  char *p;
+  p = (char *)tdGone;
+}
+const char *boxId(const char *cmd) {
+  return cmd;
+}
+const char * const boxConstId(const char *cmd) {
+  return cmd;
+}
+const char * volatile boxVolId(const char *cmd) {
+  return cmd;
+}
+char * const bareConstId(char *cmd) {
+  return cmd;
+}
+void stripConstId(const char *cmd) {
+  char *p;
+  const char *q;
+  p = (char *)boxConstId(cmd);
+  q = (const char *)boxConstId(cmd);
+  p = (char *)boxVolId(cmd);
+}
+void keepConstId(char *cmd) {
+  char *p;
+  p = (char *)bareConstId(cmd);
+}
+char *bareId(char *cmd) {
+  return cmd;
+}
+volatile char *volId(volatile char *cmd) {
+  return cmd;
+}
+BoxTd boxTdId(BoxTd cmd) {
+  return cmd;
+}
+void stripCall(const char *cmd) {
+  char *p;
+  p = (char *)boxId(cmd);
+}
+void keepCall(char *callRaw, const char *callHeld) {
+  char *p;
+  const char *q;
+  volatile char *v;
+  p = (char *)bareId(callRaw);
+  q = (const char *)boxId(callHeld);
+  v = (volatile char *)volId(callRaw);
+}
+void stripVolCall(volatile char *cmd) {
+  char *p;
+  p = (char *)volId(cmd);
+}
+const volatile char *bothId(const volatile char *cmd) {
+  return cmd;
+}
+void stripBothCall(const volatile char *cmd) {
+  char *p;
+  volatile char *v;
+  const char *c;
+  p = (char *)bothId(cmd);
+  v = (volatile char *)bothId(cmd);
+  c = (const char *)bothId(cmd);
+}
+void keepBothCall(const volatile char *cmd) {
+  const volatile char *p;
+  p = (const volatile char *)bothId(cmd);
+}
+volatile char * volatile volAfterId(volatile char *cmd) {
+  return cmd;
+}
+void stripVolAfter(volatile char *cmd) {
+  char *p;
+  p = (char *)volAfterId(cmd);
+}
+VolTd volTdId(VolTd cmd) {
+  return cmd;
+}
+void stripVolTdCall(VolTd cmd) {
+  char *p;
+  volatile char *q;
+  p = (char *)volTdId(cmd);
+  q = (volatile char *)volTdId(cmd);
+}
+void soonVolCall(volatile char *cmd) {
+  char *p;
+  p = (char *)soonVolId(cmd);
+}
+volatile char *soonVolId(volatile char *cmd) {
+  return cmd;
+}
+void soonCall(const char *cmd) {
+  char *p;
+  p = (char *)soonId(cmd);
+}
+const char *soonId(const char *cmd) {
+  return cmd;
+}
+void stripTdCall(BoxTd cmd) {
+  char *p;
+  p = (char *)boxTdId(cmd);
+}
+void stripFp(const char *(*callFp)(void)) {
+  char *p;
+  const char *q;
+  p = (char *)callFp();
+  q = (const char *)callFp();
+  p = (char *)callFp;
+  p = (char *)(*callFp)();
+  p = (char *)(callFp)();
+  q = (const char *)(*callFp)();
+  p = (char *)(**callFp)();
+  p = (char *)(***callFp)();
+  p = (char *)(**callFp);
+  q = (const char *)(**callFp)();
+  p = (char *)(*callFp);
+}
+void keepPlainFp(char *(*plainCallFp)(void)) {
+  char *p;
+  p = (char *)plainCallFp();
+  p = (char *)(**plainCallFp)();
+}
+void keepBareFp(char * const (*bareCallFp)(void)) {
+  char *p;
+  p = (char *)bareCallFp();
+}
+void keepStarTwo(const char *(**starTwoFp)(void)) {
+  char *p;
+  const char *q;
+  p = (char *)starTwoFp();
+  p = (char *)(*starTwoFp)();
+  p = (char *)(**starTwoFp)();
+  p = (char *)(***starTwoFp)();
+  q = (const char *)(**starTwoFp)();
+}
+void keepStarThree(const char *(***starThreeFp)(void)) {
+  char *p;
+  const char *q;
+  p = (char *)starThreeFp();
+  p = (char *)(*starThreeFp)();
+  p = (char *)(**starThreeFp)();
+  p = (char *)(***starThreeFp)();
+  q = (const char *)(**starThreeFp)();
+}
+void keepStarFour(const char *(****starFourFp)(void)) {
+  char *p;
+  p = (char *)starFourFp();
+  p = (char *)(**starFourFp)();
+  p = (char *)(***starFourFp)();
+}
+void stripVolTwo(volatile char *(**volTwoFp)(void)) {
+  char *p;
+  volatile char *v;
+  p = (char *)(**volTwoFp)();
+  v = (volatile char *)(**volTwoFp)();
+  p = (char *)volTwoFp();
+}
+void soonCallFp(SoonCallTd (*soonCallName)(void)) {
+  char *p;
+  p = (char *)soonCallName();
+}
+typedef const char *SoonCallTd;
+void stripVolFp(volatile char *(*volCallFp)(void)) {
+  char *p;
+  volatile char *v;
+  p = (char *)volCallFp();
+  v = (volatile char *)volCallFp();
+  p = (char *)(**volCallFp)();
+  v = (volatile char *)(**volCallFp)();
+}
+void stripBothFp(const volatile char *(*bothCallFp)(void)) {
+  char *p;
+  volatile char *v;
+  const char *c;
+  const volatile char *q;
+  p = (char *)bothCallFp();
+  v = (volatile char *)bothCallFp();
+  c = (const char *)bothCallFp();
+  q = (const volatile char *)bothCallFp();
+}
+void stripBoxFp(BoxTd (*boxCallFp)(void)) {
+  char *p;
+  const char *q;
+  p = (char *)boxCallFp();
+  q = (const char *)boxCallFp();
+}
+void stripVolTdFp(VolTd (*volTdCallFp)(void)) {
+  char *p;
+  volatile char *v;
+  p = (char *)volTdCallFp();
+  v = (volatile char *)volTdCallFp();
+}
+void stripQualFp(const char * const (*qualCallFp)(void)) {
+  char *p;
+  const char *q;
+  p = (char *)qualCallFp();
+  q = (const char *)qualCallFp();
+}
+void stripHeldFp(const char *(* const heldCallFp)(void)) {
+  char *p;
+  p = (char *)heldCallFp();
+}
+void stripVolAfterFp(volatile char * volatile (*volAfterFp)(void)) {
+  char *p;
+  p = (char *)volAfterFp();
+}
+const char *(*fileCallFp)(void);
+void stripFileFp(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileCallFp();
+  q = (const char *)fileCallFp();
+}
+void stripInnerFp(const char *(*localCallFp)(void)) {
+  const char *(*innerCallFp)(void) = localCallFp;
+  char *p;
+  p = (char *)innerCallFp();
+}
+void keepFpGone(void) {
+  char *p;
+  p = (char *)innerCallFp();
+}
+void soonAlias(VolSoon cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+typedef VolTd VolSoon;
+typedef VolTd VolAlias;
+struct WordAliasStar {
+  VolAlias *name;
+};
+void stripAliasMember(struct WordAliasStar *args, int i) {
+  char *p;
+  volatile char *q;
+  p = (char *)args->name[i];
+  q = (volatile char *)args->name[i];
+}
+void stripAlias(VolAlias cmd) {
+  char *p;
+  volatile char *v;
+  p = (char *)cmd;
+  v = (volatile char *)cmd;
+}
+void keepAliasStar(VolAlias *cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+typedef BoxTd BoxAlias;
+void stripBoxAlias(BoxAlias cmd) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void aliasInFn(VolTd cmd) {
+  typedef VolTd VolInAlias;
+  VolInAlias aliasHeld = cmd;
+  char *p;
+  p = (char *)aliasHeld;
+}
+void keepAliasGone(void) {
+  char *p;
+  p = (char *)aliasHeld;
+}
+VolAlias volAliasId(VolAlias cmd) {
+  return cmd;
+}
+void stripAliasCall(VolAlias cmd) {
+  char *p;
+  volatile char *v;
+  p = (char *)volAliasId(cmd);
+  v = (volatile char *)volAliasId(cmd);
+}
+void stripBoxIndex(BoxTd *cmd, int i) {
+  char *p;
+  const char *q;
+  p = (char *)cmd[i];
+  q = (const char *)cmd[i];
+  p = (char *)cmd;
+  p = (char *)cmd[i][i];
+}
+void stripVolIndex(VolTd *cmd, int i) {
+  char *p;
+  volatile char *v;
+  p = (char *)cmd[i];
+  v = (volatile char *)cmd[i];
+}
+void stripWritten(const char **cmd, int i) {
+  char *p;
+  const char *q;
+  p = (char *)cmd[i];
+  q = (const char *)cmd[i];
+  p = (char *)cmd;
+  p = (char *)cmd[i][i];
+}
+void stripVolWritten(volatile char **cmd, int i) {
+  char *p;
+  p = (char *)cmd[i];
+}
+void stripBothIndex(BothTd *cmd, int i) {
+  char *p;
+  p = (char *)cmd[i];
+}
+void stripAliasIndex(VolAlias *cmd, int i) {
+  char *p;
+  p = (char *)cmd[i];
+}
+void stripDeepIndex(const char ***cmd, int i, int j) {
+  char *p;
+  p = (char *)cmd[i][j];
+  p = (char *)cmd[i];
+}
+const char **fileStars;
+void stripFileIndex(int i) {
+  char *p;
+  p = (char *)fileStars[i];
+  p = (char *)fileStars;
+}
+void stripObjConst(const char * const cmd) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void stripObjVol(const char * volatile cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void keepObjBare(char * const cmd) {
+  char *p;
+  p = (char *)cmd;
+}
+void stripObjVolPointee(volatile char * const cmd) {
+  char *p;
+  volatile char *q;
+  p = (char *)cmd;
+  q = (volatile char *)cmd;
+}
+const char * const fileConstObj;
+void stripFileObj(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileConstObj;
+  q = (const char *)fileConstObj;
+}
+struct WordHold {
+  const char * const name;
+};
+void keepHoldMember(struct WordHold *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->name;
+  q = (const char *)args->name;
+}
+struct WordHoldVol {
+  const char * volatile name;
+};
+void stripHoldVol(struct WordHoldVol *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->name;
+  q = (const char *)args->name;
+}
+struct WordHoldVolChar {
+  volatile char * const name;
+};
+void stripHoldVolPointee(struct WordHoldVolChar *args) {
+  char *p;
+  volatile char *q;
+  p = (char *)args->name;
+  q = (volatile char *)args->name;
+}
+struct WordBareHold {
+  char * const name;
+};
+void keepBareHold(struct WordBareHold *args) {
+  char *p;
+  p = (char *)args->name;
+}
+void stripParenConst(const char (* const parenHeld)) {
+  char *p;
+  const char *q;
+  p = (char *)parenHeld;
+  q = (const char *)parenHeld;
+}
+void keepParenGone(void) {
+  char *p;
+  p = (char *)parenHeld;
+}
+void stripParenStar(const char (*cmd)) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void stripParenName(const char *(cmd)) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void keepParenBare(char (* const cmd)) {
+  char *p;
+  p = (char *)cmd;
+}
+void stripParenVol(const char (* volatile cmd)) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void stripParenVolChar(volatile char (* const cmd)) {
+  char *p;
+  volatile char *q;
+  p = (char *)cmd;
+  q = (volatile char *)cmd;
+}
+const char (* const fileParenObj);
+void stripFileParen(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileParenObj;
+  q = (const char *)fileParenObj;
+}
+struct WordParen {
+  const char (* const name);
+};
+void stripParenMember(struct WordParen *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->name;
+  q = (const char *)args->name;
+}
+struct WordParenBare {
+  char (* const name);
+};
+void keepParenMember(struct WordParenBare *args) {
+  char *p;
+  p = (char *)args->name;
+}
+void stripParenBlock(const char *cmd) {
+  const char (* const localParen) = cmd;
+  char *p;
+  const char *q;
+  p = (char *)localParen;
+  q = (const char *)localParen;
+}
+void stripParenNest(const char ((* const cmd))) {
+  char *p;
+  const char *q;
+  p = (char *)cmd;
+  q = (const char *)cmd;
+}
+void stripParenArray(const char (*arr)[4]) {
+  char *p;
+  const char *q;
+  p = (char *)arr;
+  q = (const char *)arr;
+}
+void keepArrayBare(char (*arr)[4]) {
+  char *p;
+  p = (char *)arr;
+}
+void stripArrayVol(volatile char (*arr)[4]) {
+  char *p;
+  volatile char *q;
+  p = (char *)arr;
+  q = (volatile char *)arr;
+}
+void stripArrayDims(const char (*arr)[4][2]) {
+  char *p;
+  const char *q;
+  p = (char *)arr;
+  q = (const char *)arr;
+}
+const char (*fileArray)[4];
+void stripFileArray(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileArray;
+  q = (const char *)fileArray;
+}
+struct WordArray {
+  const char (*name)[4];
+};
+void stripArrayMember(struct WordArray *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->name;
+  q = (const char *)args->name;
+}
+struct WordArrayBare {
+  char (*name)[4];
+};
+void keepArrayMember(struct WordArrayBare *args) {
+  char *p;
+  p = (char *)args->name;
+}
+void stripCommaTd(BoxTd commaTdLeft, commaTdRight) {
+  char *p;
+  const char *q;
+  q = commaTdLeft;
+  p = (char *)commaTdRight;
+  q = (const char *)commaTdRight;
+}
+void stripCommaVolTd(VolTd volTdLeft, volTdRight) {
+  char *p;
+  volatile char *q;
+  q = volTdLeft;
+  p = (char *)volTdRight;
+  q = (volatile char *)volTdRight;
+}
+void keepCommaBareTd(BareTd bareTdLeft, bareTdRight) {
+  char *p;
+  p = (char *)bareTdLeft;
+  p = (char *)bareTdRight;
+}
+void stripCommaStarTd(BoxTd commaStarLeft, *commaStarRight, int i) {
+  char *p;
+  const char *q;
+  q = commaStarLeft;
+  p = (char *)commaStarRight[i];
+  q = (const char *)commaStarRight[i];
+  p = (char *)commaStarRight;
+  p = (char *)commaStarRight[i][i];
+}
+void stripCommaVolStar(VolTd volStarLeft, *volStarRight, int i) {
+  char *p;
+  volatile char *v;
+  v = volStarLeft;
+  p = (char *)volStarRight[i];
+  v = (volatile char *)volStarRight[i];
+  p = (char *)volStarRight;
+}
+void keepCommaBareStar(BareTd bareStarLeft, *bareStarRight, int i) {
+  char *p;
+  p = (char *)bareStarLeft;
+  p = (char *)bareStarRight[i];
+}
+void stripCommaParenTd(BoxTd parenTdLeft, (*parenTdRight), int i) {
+  char *p;
+  const char *q;
+  q = parenTdLeft;
+  p = (char *)parenTdRight[i];
+  q = (const char *)parenTdRight[i];
+  p = (char *)parenTdRight;
+}
+void stripCommaDeep(BoxTd deepTdLeft, **deepTdRight, int i, int j) {
+  char *p;
+  const char *q;
+  q = deepTdLeft;
+  p = (char *)deepTdRight[i][j];
+  q = (const char *)deepTdRight[i][j];
+  p = (char *)deepTdRight[i];
+  p = (char *)deepTdRight;
+}
+BoxTd *fileStarA, *fileStarB;
+void stripFileStar(int i) {
+  char *p;
+  const char *q;
+  p = (char *)fileStarB[i];
+  q = (const char *)fileStarB[i];
+  p = (char *)fileStarB;
+}
+BoxTd fileTdA, fileTdB;
+void stripFileTd(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileTdB;
+  q = (const char *)fileTdB;
+}
+struct WordTdComma {
+  BoxTd left, right;
+};
+void stripTdCommaMember(struct WordTdComma *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->right;
+  q = (const char *)args->right;
+}
+struct WordTdCommaStar {
+  BoxTd left, *right;
+};
+void stripTdCommaStar(struct WordTdCommaStar *args, int i) {
+  char *p;
+  const char *q;
+  p = (char *)args->right[i];
+  q = (const char *)args->right[i];
+  p = (char *)args->right;
+}
+struct WordVolTdComma {
+  VolTd left, right;
+};
+void stripVolTdComma(struct WordVolTdComma *args) {
+  char *p;
+  volatile char *v;
+  p = (char *)args->right;
+  v = (volatile char *)args->right;
+}
+struct WordBareTdComma {
+  BareTd left, right;
+};
+void keepBareTdComma(struct WordBareTdComma *args) {
+  char *p;
+  p = (char *)args->right;
+}
+struct WordTdCommaDeep {
+  BoxTd left, **right;
+};
+void stripTdCommaDeep(struct WordTdCommaDeep *args, int i, int j) {
+  char *p;
+  const char *q;
+  p = (char *)args->right[i][j];
+  q = (const char *)args->right[i][j];
+  p = (char *)args->right[i];
+  p = (char *)args->right;
+}
+struct WordTdParen {
+  BoxTd (*name);
+};
+void stripTdParen(struct WordTdParen *args, int i) {
+  char *p;
+  const char *q;
+  p = (char *)args->name[i];
+  q = (const char *)args->name[i];
+  p = (char *)args->name;
+}
+struct WordVolTdParen {
+  VolTd (*name);
+};
+void stripVolTdParen(struct WordVolTdParen *args, int i) {
+  char *p;
+  volatile char *v;
+  p = (char *)args->name[i];
+  v = (volatile char *)args->name[i];
+  p = (char *)args->name;
+}
+struct WordBareTdParen {
+  BareTd (*name);
+};
+void keepBareTdParen(struct WordBareTdParen *args, int i) {
+  char *p;
+  p = (char *)args->name[i];
+}
+struct WordTdParenComma {
+  BoxTd left, (*right);
+};
+void stripTdParenComma(struct WordTdParenComma *args, int i) {
+  char *p;
+  const char *q;
+  q = args->left;
+  p = (char *)args->right[i];
+  q = (const char *)args->right[i];
+  p = (char *)args->right;
+}
+struct WordTdParenArr {
+  BoxTd (*name)[4];
+};
+void keepTdParenArr(struct WordTdParenArr *args) {
+  char *p;
+  p = (char *)args->name;
+}
+void stripCommaParam(const char *commaLeft, *commaRight) {
+  char *p;
+  const char *q;
+  q = commaLeft;
+  p = (char *)commaRight;
+  q = (const char *)commaRight;
+}
+void stripCommaVol(volatile char *volLeft, *volRight) {
+  char *p;
+  volatile char *q;
+  q = volLeft;
+  p = (char *)volRight;
+  q = (volatile char *)volRight;
+}
+void keepCommaBare(char *bareLeft, *bareRight) {
+  char *p;
+  p = (char *)bareLeft;
+  p = (char *)bareRight;
+}
+void keepCommaPtr(char * const heldLeft, *heldRight) {
+  char *p;
+  p = (char *)heldLeft;
+  p = (char *)heldRight;
+}
+void stripCommaHeld(const char *heldShare, * const heldSecond) {
+  char *p;
+  const char *q;
+  q = heldShare;
+  p = (char *)heldSecond;
+  q = (const char *)heldSecond;
+}
+void stripCommaParen(const char (*parenLeft), (*parenRight)) {
+  char *p;
+  const char *q;
+  q = parenLeft;
+  p = (char *)parenRight;
+  q = (const char *)parenRight;
+}
+void stripCommaIndex(const char *idxLeft, **idxRight, int i) {
+  char *p;
+  const char *q;
+  q = idxLeft;
+  p = (char *)idxRight[i];
+  q = (const char *)idxRight[i];
+  p = (char *)idxRight;
+}
+const char *fileCommaA, *fileCommaB;
+void stripFileComma(void) {
+  char *p;
+  const char *q;
+  p = (char *)fileCommaB;
+  q = (const char *)fileCommaB;
+}
+struct WordComma {
+  const char *left, *right;
+};
+void stripCommaMember(struct WordComma *args) {
+  char *p;
+  const char *q;
+  p = (char *)args->right;
+  q = (const char *)args->right;
+}
+struct WordCommaBare {
+  char *left, *right;
+};
+void keepCommaMember(struct WordCommaBare *args) {
+  char *p;
+  p = (char *)args->right;
 }
 void keepConst(const char *cmd) {
   const char *p;
@@ -868,6 +7528,286 @@ void hides(int hideParam) {
   for (int hideFile = 0; hideFile < 1; hideFile = hideFile + 1) {
   }
 }
+int hideParenFile;
+void hideParenObj(void) {
+  int (hideParenFile);
+}
+void hideParenWrap(void) {
+  int hideWrap;
+  {
+    int ((hideWrap));
+  }
+}
+void hideParenStar(int hideStar) {
+  int (*hideStar);
+}
+void hideParenPtr(void) {
+  int hidePtr;
+  {
+    int *(hidePtr);
+  }
+}
+void hideParenFor(void) {
+  int hideFor;
+  for (int (hideFor) = 0;;) {
+  }
+}
+void hideParenArr(void) {
+  int hideArr;
+  {
+    int (hideArr)[2];
+  }
+}
+void hideParenFn(void) {
+  int hideFnDecl;
+  {
+    int (hideFnDecl)(void);
+  }
+}
+int hideArg;
+void hideParenArg(int (hideArg)) {
+  (void)hideArg;
+}
+int hideArgWrap;
+void hideParenArgWrap(int ((hideArgWrap))) {
+  (void)hideArgWrap;
+}
+int hideArgStar;
+void hideParenArgStar(int (*hideArgStar)) {
+  (void)hideArgStar;
+}
+int hideArgOut;
+void hideParenArgOut(int *(hideArgOut)) {
+  (void)hideArgOut;
+}
+int hideArgArr;
+void hideParenArgArr(int (hideArgArr)[2]) {
+  (void)hideArgArr;
+}
+int hideArgIn;
+void hideParenArgIn(int (hideArgIn[2])) {
+  (void)hideArgIn;
+}
+int hideArgFp;
+void hideParenArgFp(int (*hideArgFp)(void)) {
+  (void)hideArgFp;
+}
+int hideArgProto;
+void hideParenProto(int (hideArgProto));
+int hideArgFn;
+void hideParenArgFn(int (hideArgFn)(void)) {
+  (void)hideArgFn;
+}
+int hideArgFnWrap;
+void hideParenArgFnWrap(int ((hideArgFnWrap))(void)) {
+  (void)hideArgFnWrap;
+}
+int hideArgFnProto;
+void hideFnProto(int (hideArgFnProto)(void));
+int hideArgFnIn;
+void hideParenArgFnIn(int (hideArgFnIn(void))) {
+  (void)hideArgFnIn;
+}
+int hideArgFnDeep;
+void hideParenArgFnDeep(int ((hideArgFnDeep(void)))) {
+  (void)hideArgFnDeep;
+}
+int hideKnrObj;
+int knrHideObj(hideKnrObj)
+  int hideKnrObj;
+{
+  return hideKnrObj;
+}
+int hideKnrParen;
+int knrHideParen(hideKnrParen)
+  int (hideKnrParen);
+{
+  return hideKnrParen;
+}
+struct hideTag;
+struct hideTag *hideTagUse;
+void hideTagFn(void) {
+  struct hideTag { int n; };
+}
+enum hideEnum;
+enum hideEnum *hideEnumUse;
+void hideEnumFn(void) {
+  enum hideEnum { hideEnumA };
+}
+union hideUnion;
+union hideUnion *hideUnionUse;
+void hideUnionFn(void) {
+  union hideUnion { int n; };
+}
+void commaEnum(void) {
+  enum hideEnum commaEnA, *commaEnB, *commaEnLead, commaEnObj;
+  commaEnB = 0;
+  commaEnObj = 0;
+}
+void commaUnion(void) {
+  union hideUnion commaUnA, *commaUnB, *commaUnLead, commaUnObj;
+  commaUnB = 0;
+  commaUnObj = 0;
+}
+void parenRecord(void) {
+  struct Pair (*parenStIn) = 0;
+  struct Pair *(parenStOut) = 0;
+  struct Pair *((parenStNest)) = 0;
+  struct Pair (parenStBare);
+  parenStBare = 0;
+  struct Pair (parenStArr)[4];
+  parenStArr = 0;
+  union hideUnion *(parenUnOut) = 0;
+  enum hideEnum *(parenEnOut) = 0;
+}
+struct hideTagSame;
+struct hideTagSame;
+struct hideTagSame *hideTagSameUse;
+struct hideTagQuiet;
+void hideTagQuietFn(void) {
+  struct hideTagQuiet *hideTagQuietPtr;
+}
+typedef int HideTd;
+HideTd (tdExtParen) = 1;
+HideTd (tdExtParen) = 2;
+static HideTd (tdStatObj) = 1;
+static HideTd (tdStatObj) = 2;
+HideTd (tdFnTd)(void) { return 0; }
+HideTd (tdFnTd)(void) { return 1; }
+HideTd ((tdFnWrap))(void) { return 0; }
+HideTd ((tdFnWrap))(void) { return 1; }
+static HideTd (tdFnStat)(void) { return 0; }
+static HideTd (tdFnStat)(void) { return 1; }
+HideTd (tdFnNest(void)) { return 0; }
+HideTd (tdFnNest(void)) { return 1; }
+static HideTd ((tdFnStatDeep(void))) { return 0; }
+static HideTd ((tdFnStatDeep(void))) { return 1; }
+EarlyTd (earlyFn)(void) { return 0; }
+typedef int EarlyTd;
+EarlyTd (earlyFn)(void) { return 1; }
+int hideTdObj;
+void hideTdFn(HideTd (hideTdObj)) {
+  (void)hideTdObj;
+}
+int hideTdWrap;
+void hideTdWrapFn(HideTd ((hideTdWrap))) {
+  (void)hideTdWrap;
+}
+int hideTdStar;
+void hideTdStarFn(HideTd (*hideTdStar)) {
+  (void)hideTdStar;
+}
+int hideTdOut;
+void hideTdOutFn(HideTd *(hideTdOut)) {
+  (void)hideTdOut;
+}
+int hideTdArr;
+void hideTdArrFn(HideTd (hideTdArr)[2]) {
+  (void)hideTdArr;
+}
+int hideTdFp;
+void hideTdFpFn(HideTd (hideTdFp)(void)) {
+  (void)hideTdFp;
+}
+int hideTdIn;
+void hideTdInFn(HideTd (hideTdIn(void))) {
+  (void)hideTdIn;
+}
+int hideTdLocal;
+void hideTdLocalFn(void) {
+  HideTd (hideTdLocal);
+}
+int hideTdFor;
+void hideTdForFn(void) {
+  for (HideTd (hideTdFor) = 0;;) {
+    break;
+  }
+}
+void hideTdLateFn(LateTd (hideTdLate)) {
+  (void)hideTdLate;
+}
+typedef int LateTd;
+void hideTdMiss(NotATypedef (hideTdMissName)) {
+  (void)hideTdMissName;
+}
+int hideTdBlock;
+void hideTdBlockFn(void) {
+  typedef int BlockTd;
+  BlockTd (hideTdBlock);
+}
+int hideTdInBlock;
+void hideTdInBlockFn(void) {
+  {
+    typedef int InTd;
+    InTd (hideTdInBlock);
+  }
+}
+int hideTdNest;
+void hideTdNestFn(void) {
+  {
+    typedef int NestTd;
+  }
+  NestTd (hideTdNest);
+}
+int hideTdDeep;
+void hideTdDeepFn(HideTd ((hideTdDeep(void)))) {
+  (void)hideTdDeep;
+}
+typedef void (*HideFnTd)(int);
+int hideFnTdObj;
+void hideFnTdFn(HideFnTd (hideFnTdObj)) {
+  (void)hideFnTdObj;
+}
+typedef int (HideParenTd);
+int hideParenTdObj;
+void hideParenTdFn(HideParenTd (hideParenTdObj)) {
+  (void)hideParenTdObj;
+}
+typedef int (*HideArrTd)[4];
+int hideArrTdObj;
+void hideArrTdFn(HideArrTd (hideArrTdObj)) {
+  (void)hideArrTdObj;
+}
+typedef int (*(HideWrapTd))(void);
+int hideWrapTdObj;
+void hideWrapTdFn(HideWrapTd (hideWrapTdObj)) {
+  (void)hideWrapTdObj;
+}
+typedef int (HideInsideTd(void));
+int hideInsideTdObj;
+void hideInsideTdFn(HideInsideTd (hideInsideTdObj)) {
+  (void)hideInsideTdObj;
+}
+int hideInsideWrapObj;
+typedef int ((HideInsideWrap(void)));
+void hideInsideWrapFn(HideInsideWrap (hideInsideWrapObj)) {
+  (void)hideInsideWrapObj;
+}
+int laterFirstObj;
+typedef int LaterFirst, LaterSecond;
+void laterFirstFn(LaterFirst (laterFirstObj)) {
+  (void)laterFirstObj;
+}
+int laterStarObj;
+typedef int *LaterStarA, *LaterStarB;
+void laterStarFn(LaterStarA (laterStarObj)) {
+  (void)laterStarObj;
+}
+int laterParenObj;
+typedef int (LaterParenA), (LaterParenB);
+void laterParenFn(LaterParenB (laterParenObj)) {
+  (void)laterParenObj;
+}
+int laterNestObj;
+typedef int LaterKept, (LaterNest(void));
+void laterNestFn(LaterNest (laterNestObj)) {
+  (void)laterNestObj;
+}
+int laterFnObj;
+typedef int (LaterA(void)), (LaterB(void));
+void laterFnBFn(LaterB (laterFnObj)) {
+  (void)laterFnObj;
+}
 #define MACRO_NAME_CLASH 1
 int MACRO_NAME_CLASH;
 #define IDENT_DISTINCT_FROM_MACRO_NAME_AAA 1
@@ -879,8 +7819,60 @@ struct TAG_CLASH {
   int n;
 };
 struct TAG_CLASH tagClashUse;
+#define PAREN_MACRO 1
+void parenMacro(void) {
+  int (PAREN_MACRO);
+}
+#define PAREN_WRAP 1
+void parenWrap(void) {
+  int ((PAREN_WRAP));
+}
+#define PAREN_STAR 1
+void macroParenStar(void) {
+  int (*PAREN_STAR);
+}
+#define PAREN_OUT 1
+void parenOut(void) {
+  int *(PAREN_OUT);
+}
+#define PAREN_ARR 1
+void parenArr(void) {
+  int (PAREN_ARR)[2];
+}
+#define PAREN_FN 1
+void parenFnMacro(void) {
+  int (PAREN_FN)(void);
+}
+#define PAREN_FN_WRAP 1
+void parenFnWrapMacro(void) {
+  int ((PAREN_FN_WRAP))(void);
+}
+#define PAREN_FN_IN 1
+void parenFnInMacro(void) {
+  int (PAREN_FN_IN(void));
+}
+#define PAREN_FN_DEEP 1
+void parenFnDeepMacro(void) {
+  int ((PAREN_FN_DEEP(void)));
+}
 typedef int SameType;
 typedef int SameType;
+typedef int (DupParenTd);
+typedef int (DupParenTd);
+typedef void (*DupFnTd)(int);
+typedef void (*DupFnTd)(int);
+typedef int (*DupArrTd)[4];
+typedef int (*DupArrTd)[4];
+typedef int (*(DupWrapTd))(void);
+typedef int (*(DupWrapTd))(void);
+typedef int (DupInsideTd(void));
+typedef int (DupInsideTd(void));
+typedef int ((DupInsideWrap(void)));
+typedef int ((DupInsideWrap(void)));
+typedef int (DupListTd), (DupListTd);
+typedef int DupPlain, DupPlain;
+typedef int *DupStar, *DupStar;
+typedef int DupOne, DupTwo;
 typedef int TYPEDEF_NAMES_MUST_BE_DISTINCT_AAA;
 typedef int TYPEDEF_NAMES_MUST_BE_DISTINCT_BBB;
 #define SEMI(x) foo(x);
@@ -917,6 +7909,226 @@ const char *quietLit = "hi";
 char const *alsoQuiet = "hi";
 char * const alsoMut = "hi";
 char buf[] = "hi";
+char *commaA, *commaB = "hi";
+const char *commaC, *commaD = "hi";
+char *commaE, commaF = "hi";
+char *commaG, * const commaH = "hi";
+char *commaK = commaA, *commaL = "hi";
+void laterLit(void) {
+  char *laterMut;
+  const char *laterQuiet;
+  laterMut = "hi";
+  laterQuiet = "hi";
+  char *commaI, *commaJ;
+  commaJ = "hi";
+  for (char *commaForA, *commaForB = "hi";;) {
+    commaForA = "ho";
+  }
+}
+void forLit(int forIfN) {
+  for (char *forMut = "hi";;) {
+    forMut = "ho";
+  }
+  forMut = "x";
+  for (const char *forQuiet = "hi";;) {
+  }
+  for (char forBuf[] = "hi";;) {
+  }
+  for (char * const forPtr = "hi";;) {
+  }
+  for (char *(forWrap) = "hi";;) {
+    forWrap = "ho";
+  }
+  for (char *forBare = "hi";;)
+    forBare = "ho";
+  forBare = "z";
+  for (char *forNest = "hi";;)
+    for (int forSkip = 0;;)
+      forNest = "ho";
+  forNest = "z";
+  for (char *forElse = "hi";;)
+    if (forIfN)
+      forElse = "ho";
+    else
+      forElse = "x";
+  forElse = "z";
+  for (char *forBraceElse = "hi";;)
+    if (forIfN) {
+      char *forBraceHide = "no";
+      forBraceElse = "ho";
+    } else
+      forBraceElse = "x";
+  forBraceElse = "z";
+  forBraceHide = "z";
+}
+typedef char CtdChar;
+CtdChar *ctdMut = "hi";
+const CtdChar *ctdQuiet = "hi";
+CtdChar const *ctdAlso = "hi";
+CtdChar ctdArr[] = "hi";
+CtdChar * const ctdHold = "hi";
+CtdChar *ctdCommaA, *ctdCommaB = "hi";
+typedef const char CtdConst;
+CtdConst *ctdConst = "hi";
+typedef char *CtdPtr;
+CtdPtr ctdPtr = "hi";
+CtdPtr *ctdStar = "hi";
+typedef const char *CtdCptr;
+CtdCptr ctdCptr = "hi";
+void envTdFn(void) {
+  CtdPtr envFromCtd;
+  CtdPtr envFromCopy;
+  envFromCtd = getenv("A");
+  envFromCopy = envFromCtd;
+  CtdChar *envFromChar;
+  envFromChar = getenv("B");
+}
+void envTdQuiet(void) {
+  CtdCptr envFromC;
+  envFromC = getenv("A");
+}
+void envTdEarly(void) {
+  EnvEarly *envEarly;
+  envEarly = getenv("A");
+}
+typedef char *EnvEarly;
+void envTdBlock(void) {
+  typedef char *EnvBlock;
+  EnvBlock envBlock;
+  envBlock = getenv("A");
+}
+EnvBlock envBlockOut;
+void envTdLeak(void) {
+  envBlockOut = getenv("A");
+}
+void envParenFn(void) {
+  char *(envParenOut);
+  envParenOut = getenv("A");
+  char *envParenCopy;
+  envParenCopy = envParenOut;
+  char (*envParenIn);
+  envParenIn = getenv("B");
+  char *((envParenNest));
+  envParenNest = getenv("C");
+  const char *(envParenQuiet);
+  envParenQuiet = getenv("D");
+  char (envParenBare);
+  envParenBare = getenv("E");
+}
+void envParenInitFn(void) {
+  char *(envParenInit) = getenv("F");
+  char *envParenInitCopy;
+  envParenInitCopy = envParenInit;
+  char *((envParenInitNest)) = getenv("G");
+  char (*envParenInitIn) = getenv("H");
+  char ((*envParenInitDeep)) = getenv("M");
+  const char *(envParenInitQ) = getenv("I");
+}
+void envParenGroupFn(void) {
+  char *(envParenGroup);
+  (envParenGroup) = getenv("K");
+}
+void envParenThruFn(void) {
+  char envParenByte;
+  char *envParenThru = &envParenByte;
+  *(envParenThru) = getenv("J");
+  (*envParenThru) = getenv("L");
+}
+typedef char * const CtdPconst;
+CtdPconst ctdPc = "hi";
+const CtdPtr ctdOnPtr = "hi";
+CtdPtr ctdRepA, CtdPtr ctdRepB = "hi";
+CtdPtr ctdShareA, ctdShareB = "hi";
+typedef char **CtdPP;
+CtdPP ctdPP = "hi";
+typedef CtdChar *CtdFromChar;
+CtdFromChar ctdFrom = "hi";
+typedef CtdChar CtdAlias;
+CtdAlias *ctdAlias = "hi";
+typedef const CtdChar CtdAliasConst;
+CtdAliasConst *ctdAliasConst = "hi";
+typedef CtdChar const *CtdFromAlso;
+CtdFromAlso ctdFromAlso = "hi";
+typedef CtdConst *CtdFromConst;
+CtdFromConst ctdFromConst = "hi";
+typedef CtdPtr CtdPtrAlias;
+CtdPtrAlias ctdPtrAlias = "hi";
+typedef const CtdPtr CtdHeld;
+CtdHeld ctdHeld = "hi";
+typedef CtdCptr CtdCptrAlias;
+CtdCptrAlias ctdCptrAlias = "hi";
+typedef CtdPtr *CtdTooFar;
+CtdTooFar ctdTooFar = "hi";
+typedef CtdChar **CtdTwo;
+CtdTwo ctdTwo = "hi";
+CtdChar *ctdCommaHoldA, * const ctdCommaHoldB = "hi";
+const CtdPtr ctdCommaKeptA, ctdCommaKeptB = "hi";
+CtdAlias *ctdCommaAlA, *ctdCommaAlB = "hi";
+CtdChar *ctdCommaPlainA, ctdCommaPlainB = "hi";
+CtdPtr ctdCommaDeepA, *ctdCommaDeepB = "hi";
+CtdCptr ctdCommaCpA, ctdCommaCpB = "hi";
+const CtdChar *ctdCommaCqA, *ctdCommaCqB = "hi";
+int ctdCommaSkip, CtdChar *ctdCommaWritten = "hi";
+CtdEarly *ctdEarly = "hi";
+typedef char CtdEarly;
+typedef signed char CtdSigned;
+CtdSigned *ctdSigned = "hi";
+typedef char CtdArr[4];
+CtdArr *ctdArrStar = "hi";
+void ctdFn(CtdChar *ctdP) {
+  ctdP = "hi";
+  CtdChar *ctdLater;
+  ctdLater = "ho";
+  for (CtdChar *ctdLoop = "hi";;) {
+    ctdLoop = "x";
+  }
+  typedef char CtdBlock;
+  CtdBlock *ctdIn = "hi";
+}
+CtdBlock *ctdOut = "hi";
+void ctdPtrFn(void) {
+  CtdPtr ctdKeep;
+  ctdKeep = "hi";
+  typedef char *CtdInPtr;
+  CtdInPtr ctdInPtr = "hi";
+}
+CtdInPtr ctdInLeak = "hi";
+void ctdChainFn(void) {
+  CtdFromChar ctdFromLater;
+  ctdFromLater = "ho";
+  typedef char CtdLocal;
+  typedef CtdLocal *CtdLocalPtr;
+  CtdLocalPtr ctdLocalUse = "hi";
+  for (CtdChar *ctdForA, *ctdForB = "hi";;) {
+  }
+  for (CtdPtr ctdForP, ctdForQ = "hi";;) {
+  }
+}
+CtdLocalPtr ctdLocalLeak = "hi";
+char *(ctdParen) = "hi";
+char (*ctdParenStar) = "hi";
+char *((ctdParenDeep)) = "hi";
+const char *(ctdParenQuiet) = "hi";
+char (ctdParenArr)[] = "hi";
+CtdChar *(ctdParenTd) = "hi";
+CtdPtr (ctdParenPtr) = "hi";
+void ctdParenFn(void) {
+  char *(ctdParenLater);
+  ctdParenLater = "ho";
+  for (char *(ctdParenFor) = "hi";;) {
+    ctdParenFor = "ho";
+  }
+  for (const char *(ctdParenForQ) = "hi";;) {
+  }
+}
+void ctdParenParam(char *(ctdParenP), char (*ctdParenPs), CtdPtr (ctdParenPtd)) {
+  ctdParenP = "hi";
+  ctdParenPs = "ho";
+  ctdParenPtd = "x";
+}
+void ctdParenParamQ(const char *(ctdParenPq)) {
+  ctdParenPq = "hi";
+}
 void pre31(void) {
   int i = 0;
   int pre = MAX(i++, 1);
@@ -973,6 +8185,10 @@ void io(void) {
   ch = getchar();
   inch = getchar();
   p = getchar();
+  int keptRead;
+  char copied;
+  keptRead = inch;
+  copied = keptRead;
 }
 void sized(int buf[static 4]) {
   /* ??< */
@@ -1025,6 +8241,285 @@ int spliceSink;
 #if 2
 #elif 3
 #endif
+#if 2 + 0
+#endif
+#if 1 + 0
+#endif
+#if 2 / 2
+#endif
+#if 1 / 0
+#endif
+#if -1
+#endif
+#if 1 + 1 + 1
+#endif
+#if 2 + 3 * 0
+#endif
+#if ((2))
+#endif
+#if 1 + 0 + 0
+#endif
+#if 8 / 4 / 2
+#endif
+#if 5 - 2 - 3
+#endif
+#if 7 - 3 * 2
+#endif
+#if (2 + 3) * 0
+#endif
+#if (0)
+#endif
+#if (1)
+#endif
+#if 1 / 0 + 1
+#endif
+#if 1 + 1 / 0
+#endif
+#if 1 << 2
+#endif
+#if 4 >> 2 - 1
+#endif
+#if -(1 << 2)
+#endif
+#if 4 >> 2
+#endif
+#if 4 >> 2 >> 1
+#endif
+#if 1 << 0
+#endif
+#if 1 << 64
+#endif
+#if 1 << -1
+#endif
+#if -1 << 1
+#endif
+#if 1 & 2 | 4
+#endif
+#if 7 ^ 1 & 1
+#endif
+#if 3 & 3 & 2
+#endif
+#if 2 << 1 & 1
+#endif
+#if 3 & 1
+#endif
+#if 1 ^ 1
+#endif
+#if 1 | 0
+#endif
+#if 3 && 2
+#endif
+#if 1 || 2
+#endif
+#if 1 ? 2 : 3
+#endif
+#if 0 ? 1 : 1 ? 4 : 5
+#endif
+#if 1 ? 0 ? 4 : 5 : 2
+#endif
+#if 0 ? 4 : 1
+#endif
+#if 2 | 0 ? 0 : 1
+#endif
+#if 1 ? 0 : 4
+#endif
+#if ~0
+#endif
+#if ~~0
+#endif
+#if ~-1
+#endif
+#if ~0 + 1
+#endif
+#if 1, 2, 4
+#endif
+#if 1 ? 0 : 2, 3
+#endif
+#if 1 ? 2, 3 : 0
+#endif
+#if 2, 0
+#endif
+#if 2, 1
+#endif
+#if (1, 0)
+#endif
+#if (1 < 2 < 3) + 1
+#endif
+#if (2 > 1) + 3
+#endif
+#if (1 <= 1) + 4
+#endif
+#if (2 >= 1) + 4
+#endif
+#if (2 == 2) + 3
+#endif
+#if (1 != 0) + 3
+#endif
+#if 1 < 2 + 3
+#endif
+#if 1 <= 2 << 1
+#endif
+#if 1 == 2 + 3
+#endif
+#if (2 == 1 < 2) + 1
+#endif
+#if 1 > 2
+#endif
+#if 2 != 2
+#endif
+#if 3 >= 4
+#endif
+#if !0 + 3
+#endif
+#if (3 && 2) + 3
+#endif
+#if (1 || 0) + 3
+#endif
+#if (0 && 1 || 1) + 1
+#endif
+#if !2
+#endif
+#if !!2
+#endif
+#if 0 && 3
+#endif
+#if 0 || 0
+#endif
+#define citeTwo 2
+#if citeTwo
+#endif
+#define citeTwo 0
+#if citeTwo
+#endif
+#undef citeTwo
+#if citeTwo
+#endif
+#define citeSum 1-1
+#if 5*citeSum
+#endif
+#define citeInner 3
+#define citeOuter citeInner
+#if citeOuter
+#endif
+#define citeLoop citeLoop
+#if citeLoop
+#endif
+#define citeFn(x) 2
+#if citeFn(2)
+#endif
+#if 'A'
+#endif
+#if 'A' - 65
+#endif
+#if 'A' - 64
+#endif
+#if '\n'
+#endif
+#if '\n' - 10
+#endif
+#if '\n' - 9
+#endif
+#if '\''
+#endif
+#if '\0'
+#endif
+#if 'AB'
+#endif
+#if (0 && (1 / 0)) + 3
+#endif
+#if (1 || (1 / 0)) + 3
+#endif
+#if (1 && (1 / 0)) + 3
+#endif
+#if (0 || (1 / 0)) + 3
+#endif
+#if (0 && (1 << -1)) + 3
+#endif
+#if (1 || (-1 << 1)) + 3
+#endif
+#if (0 && (1 << 63)) + 3
+#endif
+#if (1 && (1 << -1)) + 3
+#endif
+#if (0 || (-1 << 1)) + 3
+#endif
+#if (0 ? (1 / 0) : 3) + 1
+#endif
+#if (1 ? 3 : (1 / 0)) + 1
+#endif
+#if (0 ? (1 << -1) : 3) + 1
+#endif
+#if (1 ? 3 : (1 << 63)) + 1
+#endif
+#if (1 ? (1 / 0) : 3) + 1
+#endif
+#if (0 ? 3 : (1 / 0)) + 1
+#endif
+#if (0 ? citeBare : 4) + 1
+#endif
+#if (1 ? 4 : citeBare) + 1
+#endif
+#if (0 && 1 / 0 + 3) + 4
+#endif
+#if (1 || 1 / 0 + 3) + 4
+#endif
+#if (0 && 1 / 0 * 2) + 4
+#endif
+#if (0 && 1 / 0 << 2) + 4
+#endif
+#if (0 && 1 / 0 | 2) + 4
+#endif
+#if (0 && 1 / 0 < 2) + 4
+#endif
+#if (1 && 1 / 0 + 3) + 4
+#endif
+#if (0 || 1 / 0 + 3) + 4
+#endif
+#if (0 && 1 / 0 + citeBare) + 4
+#endif
+#if '\t'
+#endif
+#if '\t' - 9
+#endif
+#if '\t' - 8
+#endif
+#if '\101'
+#endif
+#if '\101' - 65
+#endif
+#if '\101' - 64
+#endif
+#if '\x41'
+#endif
+#if '\x41' - 65
+#endif
+#if '\x41' - 64
+#endif
+#if '\x'
+#endif
+#if '\8'
+#endif
+#if defined(citeInner) * 3
+#endif
+#if defined citeInner * 3
+#endif
+#if defined(citeFn) * 3
+#endif
+#if defined(citeInner) - 1
+#endif
+#if defined(citeTwo) - 1
+#endif
+#if defined(citeTwo) + 1
+#endif
+#if defined(citeNever) + 2
+#endif
+#if defined(citeNever) * 3
+#endif
+#if defined(citeNever) - 1
+#endif
+#if 0
+#elif defined(citeInner) * 3
+#endif
 #include "later.h"
 #if 0
 """
@@ -1054,21 +8549,21 @@ int y;
 int kept;
 """
   const expect = [
-    ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 1), ("3.1", 2), ("3.2", 1), ("4.1", 2), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 1), ("5.3", 4), ("5.4", 2), ("5.5", 4), ("5.6", 4), ("5.7", 2), ("5.8", 6), ("5.9", 4), ("6.1", 2), ("6.2", 1),
-    ("7.1", 1), ("7.2", 1), ("7.3", 1), ("7.4", 2),
-    ("8.1", 1), ("8.2", 3), ("8.3", 2), ("8.6", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 1), ("9.1", 1), ("9.2", 2), ("9.4", 2), ("9.5", 1), ("11.1", 2), ("11.3", 1), ("11.4", 4), ("11.5", 1), ("11.6", 3), ("11.8", 2), ("11.9", 15), ("12.2", 2), ("12.3", 2), ("12.5", 2), ("13.1", 1), ("13.2", 2), ("13.4", 4), ("13.5", 1), ("13.6", 1), ("14.1", 1), ("14.3", 3), ("14.4", 6),
+    ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 7), ("3.1", 2), ("3.2", 1), ("4.1", 5), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 45), ("5.3", 51), ("5.4", 2), ("5.5", 13), ("5.6", 22), ("5.7", 2), ("5.8", 34), ("5.9", 30), ("6.1", 2), ("6.2", 1),
+    ("7.1", 1), ("7.2", 1), ("7.3", 1), ("7.4", 61),
+    ("8.1", 1), ("8.2", 7), ("8.3", 2), ("8.6", 16), ("8.7", 2), ("8.10", 1), ("8.11", 1), ("8.12", 2), ("8.14", 2), ("9.1", 4), ("9.2", 2), ("9.4", 2), ("9.5", 1), ("11.1", 3), ("11.3", 1), ("11.4", 26), ("11.5", 1), ("11.6", 3), ("11.7", 3), ("11.8", 115), ("11.9", 70), ("12.2", 19), ("12.3", 7), ("12.5", 6), ("13.1", 1), ("13.2", 2), ("13.4", 19), ("13.5", 26), ("13.6", 1), ("14.1", 1), ("14.3", 73), ("14.4", 41),
     ("15.1", 6), ("15.2", 3), ("15.3", 2), ("15.4", 1),
-    ("15.5", 3), ("15.6", 3), ("15.7", 2), ("16.2", 1), ("16.3", 6), ("16.4", 1), ("16.5", 1),
-    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.7", 2), ("17.8", 17), ("18.5", 3), ("18.6", 2), ("18.7", 2), ("18.8", 3), ("19.2", 1),
-    ("20.1", 1), ("20.2", 1), ("20.3", 1), ("20.4", 1), ("20.5", 2), ("20.7", 2),
+    ("15.5", 3), ("15.6", 11), ("15.7", 2), ("16.2", 1), ("16.3", 6), ("16.4", 1), ("16.5", 1),
+    ("16.6", 1), ("16.7", 2), ("17.1", 1), ("17.2", 1), ("17.4", 1), ("17.6", 1), ("17.7", 3), ("17.8", 29), ("18.2", 2), ("18.4", 778), ("18.5", 47), ("18.6", 80), ("18.7", 2), ("18.8", 3), ("19.2", 6),
+    ("20.1", 1), ("20.2", 1), ("20.3", 1), ("20.4", 1), ("20.5", 3), ("20.7", 2),
     ("20.10", 4), ("20.11", 1),
     ("20.12", 1), ("20.13", 1),
-    ("20.14", 1), ("20.8", 2), ("21.1", 2), ("21.3", 4), ("21.4", 1), ("21.5", 1), ("21.6", 17),
-    ("21.7", 1), ("21.8", 9), ("21.9", 1), ("21.10", 1),
-    ("21.11", 1), ("21.12", 1), ("21.19", 1), ("21.20", 1), ("22.2", 1), ("22.5", 2), ("22.6", 1),
-    ("CON36-C", 1), ("DCL16-C", 1), ("DCL31-C", 1), ("DCL37-C", 2), ("DCL38-C", 2), ("DCL40-C", 2), ("DCL41-C", 1), ("ENV30-C", 1), ("ENV33-C", 1), ("ENV34-C", 1),
-    ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 1), ("EXP34-C", 1), ("EXP37-C", 2), ("FIO30-C", 2), ("FIO34-C", 2), ("FIO46-C", 1), ("FLP30-C", 1), ("INT33-C", 2), ("INT34-C", 2),
-    ("MEM30-C", 1), ("MEM34-C", 1),
+    ("20.14", 1), ("20.8", 60), ("21.1", 2), ("21.3", 5), ("21.4", 1), ("21.5", 1), ("21.6", 17),
+    ("21.7", 1), ("21.8", 245), ("21.9", 1), ("21.10", 1),
+    ("21.11", 1), ("21.12", 1), ("21.19", 20), ("21.20", 2), ("22.2", 1), ("22.5", 2), ("22.6", 2),
+    ("CON36-C", 1), ("DCL16-C", 1), ("DCL31-C", 3), ("DCL37-C", 2), ("DCL38-C", 2), ("DCL40-C", 2), ("DCL41-C", 1), ("ENV30-C", 474), ("ENV33-C", 1), ("ENV34-C", 2),
+    ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 4), ("EXP34-C", 3), ("EXP37-C", 2), ("FIO30-C", 2), ("FIO34-C", 3), ("FIO46-C", 2), ("FLP30-C", 1), ("INT33-C", 160), ("INT34-C", 19), ("INT36-C", 26),
+    ("MEM30-C", 3), ("MEM34-C", 1),
     ("MSC17-C", 2), ("MSC24-C", 4),
     ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("STR31-C", 1), ("STR38-C", 2),
   ]
@@ -1092,6 +8587,20 @@ int kept;
   for item in uniqueExternal(ran.funcs, ran.objs):
     tally.inc(item.rule)
   for item in uniqueInternal(ran.funcs, ran.objs):
+    tally.inc(item.rule)
+  let lone = oneFile(
+    check("a.c", "int lone(void) { return 1; }\n").funcs &
+      check("b.c", "int other(void) { return 2; }\n").funcs,
+    check("a.c", "int lone(void) { return 1; }\n").objs &
+      check("b.c", "int other(void) { return 2; }\n").objs,
+    check("a.c", "int lone(void) { return 1; }\n").uses &
+      check("b.c", "int other(void) { return 2; }\n").uses)
+  for item in lone:
+    tally.inc(item.rule)
+  let across = usedAcross(
+    check("a.c", "int answerAcross(void) { return 1; }\nstatic int hidden(void) { return 2; }\nvoid nothingAcross(void) {}\n").funcs,
+    check("b.c", "void use(void) { answerAcross(); hidden(); nothingAcross(); }\n").ignored)
+  for item in across:
     tally.inc(item.rule)
   for item in check("open.h", openHdr).findings:
     tally.inc(item.rule)
@@ -1204,6 +8713,36 @@ typedef int Hide;
     check("a.c", "int extOnly;\n").objs & check("b.c", "int extOnly;\n").objs)
   if notInternal.len != 0:
     quit("self-test cited an external object as static", 1)
+  let oneOnly = oneFile(
+    check("only.c", "int lone(void) { return 1; }\n").funcs,
+    check("only.c", "int lone(void) { return 1; }\n").objs,
+    check("only.c", "int lone(void) { return 1; }\n").uses)
+  if oneOnly.len != 0:
+    quit("self-test cited 8.7 when only one file was passed", 1)
+  let sharedFn = oneFile(
+    check("a.c", "int shared(void) { return 1; }\n").funcs &
+      check("b.c", "int shared(void);\n").funcs,
+    check("a.c", "int shared(void) { return 1; }\n").objs &
+      check("b.c", "int shared(void);\n").objs,
+    check("a.c", "int shared(void) { return 1; }\n").uses &
+      check("b.c", "int shared(void);\n").uses)
+  if sharedFn.len != 0:
+    quit("self-test cited an external name used in two files", 1)
+  let entry = oneFile(
+    check("a.c", "int main(void) { return 0; }\n").funcs &
+      check("b.c", "int other(void) { return 1; }\n").funcs,
+    check("a.c", "int main(void) { return 0; }\n").objs &
+      check("b.c", "int other(void) { return 1; }\n").objs,
+    check("a.c", "int main(void) { return 0; }\n").uses &
+      check("b.c", "int other(void) { return 1; }\n").uses)
+  if entry.len != 1 or entry[0].text != "external 'other' is referenced in one file":
+    quit("self-test cited main or missed a one-file function", 1)
+  let sharedExt = oneFile(
+    check("a.c", "int loneObj;\n").funcs & check("b.c", "extern int loneObj;\n").funcs,
+    check("a.c", "int loneObj;\n").objs & check("b.c", "extern int loneObj;\n").objs,
+    check("a.c", "int loneObj;\n").uses & check("b.c", "extern int loneObj;\n").uses)
+  if sharedExt.len != 0:
+    quit("self-test cited an external object declared in two files", 1)
   let spaced = check("spaced.sc", """
 int spaced(int n):
     int oct = 012
@@ -1400,6 +8939,8 @@ proc main() =
   var tags: seq[TagRef] = @[]
   var typedefs: seq[TypedefRef] = @[]
   var objs: seq[ExtObj] = @[]
+  var uses: seq[NameUse] = @[]
+  var ignored: seq[IgnoredCall] = @[]
   var sources = initTable[string, string]()
   var near = initCountTable[string]()
   var count = 0
@@ -1417,6 +8958,8 @@ proc main() =
       tags.add(ran.tags)
       typedefs.add(ran.typedefs)
       objs.add(ran.objs)
+      uses.add(ran.uses)
+      ignored.add(ran.ignored)
       for id, n in nearMiss:
         near.inc(id, n)
       if diffEmit and path.endsWith(".sc"):
@@ -1437,6 +8980,8 @@ proc main() =
   findings.add(dupTypedefs(typedefs))
   findings.add(uniqueExternal(funcs, objs))
   findings.add(uniqueInternal(funcs, objs))
+  findings.add(oneFile(funcs, objs, uses))
+  findings.add(usedAcross(funcs, ignored))
   var required: seq[Finding] = @[]
   var advice: seq[Finding] = @[]
   for item in findings:

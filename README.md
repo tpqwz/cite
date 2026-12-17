@@ -6,7 +6,9 @@ Spaced C is the form offside uses in `.sc` files. A trailing colon and an indent
 
 Every rule cite claims to know is either checked, or named as not decided. A quiet run means the checked rules were quiet. `cite --matrix` lists the rest. Silence is not a proof.
 
-This is alpha software, version 0.2.0-alpha.3. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+This is alpha software, version 0.2.0-alpha.4. The checked set is still growing. A green run is not a qualification, and it is not a stand-in for a checker you rent.
+
+Since 0.2.0-alpha.3, cite also sees a cast between an object pointer and a floating type, subtraction of two pointers whose object types differ, arithmetic on a pointer written in the file, and an external name that appears in only one of the files passed. The straight-line checks for a constant condition, a shift, a divisor of zero, and a write through the pointer from `getenv` follow more of that line. The part those rows still cannot see stays on `cite --matrix`.
 
 ## What it can do now
 
