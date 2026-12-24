@@ -37,12 +37,19 @@ proc filesOf(root: string): seq[string] =
       result.add(path)
   result.sort()
 
+proc isMisraId(id: string): bool =
+  ## A rule number, or a directive written "Dir N.N".
+  id.len > 0 and (id[0] in {'0' .. '9'} or id.startsWith("Dir "))
+
 proc cmpRule(a, b: string): int =
-  let aNum = a.len > 0 and a[0] in {'0' .. '9'}
-  let bNum = b.len > 0 and b[0] in {'0' .. '9'}
+  let aNum = isMisraId(a)
+  let bNum = isMisraId(b)
   if aNum and bNum:
     proc key(name: string): seq[int] =
-      for part in name.split('.'):
+      ## Rules sort before directives.
+      let dir = name.startsWith("Dir ")
+      result.add(if dir: 1 else: 0)
+      for part in (if dir: name[4 .. ^1] else: name).split('.'):
         try:
           result.add(parseInt(part))
         except ValueError:
@@ -87,7 +94,7 @@ proc printMatrix() =
   var misra: seq[string] = @[]
   var cert: seq[string] = @[]
   for id in checkedIds:
-    if id.len > 0 and id[0] in {'0' .. '9'}:
+    if isMisraId(id):
       misra.add(id)
     else:
       cert.add(id)
@@ -97,8 +104,10 @@ proc printMatrix() =
   echo "  MISRA " & misra.join(" ")
   echo "  CERT " & cert.join(" ")
   echo "not decided"
-  for row in undecided():
-    let family = if row[0].len > 0 and row[0][0] in {'0' .. '9'}: "MISRA" else: "CERT"
+  var rows = undecided()
+  rows.sort(proc (a, b: (string, string)): int = cmpRule(a[0], b[0]))
+  for row in rows:
+    let family = if isMisraId(row[0]): "MISRA" else: "CERT"
     echo "  " & family & " " & row[0] & "  " & row[1]
 
 proc witnessOf(src: string, line: int): string =
