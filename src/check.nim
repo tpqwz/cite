@@ -3416,15 +3416,78 @@ proc citeLogical(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
       inc i
 
 proc citeSizeof(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
-  ## 13.6. The operand in parentheses. An unparenthesized operand is not seen.
+  ## 13.6, and CERT EXP44-C on the same operand. The operand in parentheses.
+  ## An unparenthesized operand is not seen. EXP44-C also covers `_Alignof`
+  ## and `alignof`. A `_Generic` controlling expression is not seen.
   var i = 0
   while i < tokens.len:
-    if tokens[i].text == "sizeof":
+    let word = tokens[i].text
+    if word in ["sizeof", "_Alignof", "alignof"]:
       let nxt = sig(tokens, i + 1, tokens.len)
       if nxt < tokens.len and tokens[nxt].text == "(":
         let close = matchDelim(tokens, nxt, "(", ")")
         if close > nxt and argSideEffect(tokens, nxt + 1, close, true):
-          findings.add(path, tokens[i].line, "13.6", "sizeof operand has a side effect", true)
+          if word == "sizeof":
+            findings.add(path, tokens[i].line, "13.6", "sizeof operand has a side effect", true)
+          findings.add(path, tokens[i].line, "EXP44-C", "operand is never evaluated but has a side effect", true)
+    inc i
+
+proc citeSelectionAssign(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## CERT EXP45-C. The whole condition of `if` or `switch` is an assignment,
+  ## once redundant outer parentheses are stripped. `if (a = b)`,
+  ## `if ((a = b))`, and `switch (a += 1)` are cited. `if ((a = b) != 0)` and
+  ## `a == b` are quiet. `while` and `for` are not seen.
+  var i = 0
+  while i < tokens.len:
+    if tokens[i].text in ["if", "switch"] and tokens[i].kind == tkIdent:
+      let open = sig(tokens, i + 1, tokens.len)
+      if open < tokens.len and tokens[open].text == "(":
+        var lo = open + 1
+        var hi = matchDelim(tokens, open, "(", ")")
+        if hi > open:
+          while lo < hi and tokens[lo].text == "(" and matchDelim(tokens, lo, "(", ")") == hi - 1:
+            inc lo
+            dec hi
+          var depth = 0
+          var k = lo
+          while k < hi:
+            let text = tokens[k].text
+            if tokens[k].kind != tkPp:
+              if text in ["(", "[", "{"]:
+                inc depth
+              elif text in [")", "]", "}"]:
+                dec depth
+              elif depth == 0 and (text == "?" or text == ","):
+                break
+              elif depth == 0 and assignEq(tokens, k) >= 0:
+                findings.add(path, tokens[i].line, "EXP45-C",
+                  "assignment is the whole selection condition", true)
+                break
+            inc k
+    inc i
+
+proc citeMacroDirective(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
+  ## CERT PRE32-C. A preprocessor directive between the parentheses of a call
+  ## to a function-like macro defined in this file, or to `memcpy`, `memmove`,
+  ## `memset`, `strcpy`, or `printf`, which a library may implement as a macro.
+  var macros = initHashSet[string]()
+  for tok in tokens:
+    if tok.kind == tkPp:
+      let mac = macroParams(tok.text)
+      if mac.name.len > 0:
+        macros.incl(mac.name)
+  var i = 0
+  while i + 1 < tokens.len:
+    if tokens[i].kind == tkIdent and tokens[i + 1].text == "(" and
+        (tokens[i].text in macros or
+         tokens[i].text in ["memcpy", "memmove", "memset", "strcpy", "printf"]):
+      let close = matchDelim(tokens, i + 1, "(", ")")
+      if close > i + 1:
+        for k in i + 2 ..< close:
+          if tokens[k].kind == tkPp:
+            findings.add(path, tokens[i].line, "PRE32-C",
+              "preprocessor directive inside a macro call", true)
+            break
     inc i
 
 proc cutDirectiveComment(text: string): string =
@@ -14563,6 +14626,8 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeAssignUse(findings, path, tokens)
   citeLogical(findings, path, tokens)
   citeSizeof(findings, path, tokens)
+  citeSelectionAssign(findings, path, tokens)
+  citeMacroDirective(findings, path, tokens)
   citeUnseq(findings, path, tokens)
   citeInitList(findings, path, tokens)
   citeBitField(findings, path, tokens)

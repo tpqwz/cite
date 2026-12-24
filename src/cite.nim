@@ -8571,10 +8571,10 @@ int kept;
     ("21.7", 1), ("21.8", 245), ("21.9", 1), ("21.10", 1),
     ("21.11", 1), ("21.12", 1), ("21.19", 20), ("21.20", 2), ("22.2", 1), ("22.5", 2), ("22.6", 2),
     ("CON36-C", 1), ("DCL16-C", 1), ("DCL31-C", 3), ("DCL37-C", 2), ("DCL38-C", 2), ("DCL40-C", 2), ("DCL41-C", 1), ("ENV30-C", 474), ("ENV33-C", 1), ("ENV34-C", 2),
-    ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 4), ("EXP34-C", 3), ("EXP37-C", 2), ("FIO30-C", 2), ("FIO34-C", 3), ("FIO46-C", 2), ("FLP30-C", 1), ("INT33-C", 160), ("INT34-C", 19), ("INT36-C", 26),
+    ("ERR33-C", 2), ("ERR34-C", 1), ("EXP30-C", 2), ("EXP33-C", 4), ("EXP34-C", 3), ("EXP37-C", 2), ("EXP44-C", 3), ("EXP45-C", 6), ("FIO30-C", 2), ("FIO34-C", 3), ("FIO46-C", 2), ("FLP30-C", 1), ("INT33-C", 160), ("INT34-C", 19), ("INT36-C", 26),
     ("MEM30-C", 3), ("MEM34-C", 1),
     ("MSC17-C", 2), ("MSC24-C", 4),
-    ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("STR31-C", 1), ("STR38-C", 2),
+    ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("PRE32-C", 1), ("STR31-C", 1), ("STR38-C", 2),
   ]
   let ran = check("sample.c", src)
   if "INT33-C" notin nearMiss or nearMiss["INT33-C"] == 0 or
@@ -8611,6 +8611,41 @@ int kept;
     check("b.c", "void use(void) { answerAcross(); hidden(); nothingAcross(); }\n").ignored)
   for item in across:
     tally.inc(item.rule)
+  ## Rows whose cases live in their own sample, so the large one keeps its counts.
+  const certTwo = """
+#define PRE32_MAC(a) ((a) + 1)
+int exp45(int a, int b) {
+    if (a = b) return 1;
+    if ((a = b)) return 2;
+    if ((a = b) != 0) return 3;
+    if (a == b) return 4;
+    switch (a += 1) {
+    default:
+        break;
+    }
+    return 0;
+}
+unsigned exp44(int a) {
+    unsigned n = sizeof(a++);
+    n += sizeof(f(a));
+    n += sizeof(a);
+    n += _Alignof(int);
+    return n;
+}
+int pre32(int a) {
+    int quiet = PRE32_MAC(a);
+    return PRE32_MAC(
+#ifdef X
+        a
+#else
+        1
+#endif
+    ) + quiet;
+}
+"""
+  for item in check("certtwo.c", certTwo).findings:
+    if item.rule in ["EXP44-C", "EXP45-C", "PRE32-C"]:
+      tally.inc(item.rule)
   for item in check("open.h", openHdr).findings:
     tally.inc(item.rule)
   for item in check("late.h", lateHdr).findings:

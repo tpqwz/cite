@@ -307,14 +307,14 @@ const
     ("STR34-C", "character converted to unsigned char"),
     ("STR38-C", "a string that is not a literal is not seen"),
     ("PRE30-C", "universal character name built by ##"),
-    ("PRE32-C", "preprocessor directive inside a function-like macro call"),
+    ("PRE32-C", "a macro defined in another file, and a library function not named here, are not seen"),
     ("EXP36-C", "pointer cast to a more strictly aligned type"),
     ("EXP39-C", "access through a pointer of an incompatible type"),
     ("EXP40-C", "modifying a constant object"),
     ("EXP42-C", "comparing padding bytes"),
     ("EXP43-C", "restrict-qualified pointers that alias"),
-    ("EXP44-C", "side effect in the operand of sizeof, _Alignof, or _Generic"),
-    ("EXP45-C", "assignment in a selection statement"),
+    ("EXP44-C", "a _Generic controlling expression, and an unparenthesized operand, are not seen"),
+    ("EXP45-C", "an assignment inside a larger condition, and a while or for condition, are not seen"),
     ("EXP46-C", "bitwise operator on a boolean-like operand"),
     ("EXP47-C", "va_arg with the wrong type"),
     ("INT31-C", "integer conversion that loses or misreads data"),
@@ -367,11 +367,11 @@ const
     "21.1", "21.3", "21.4", "21.5", "21.6", "21.7", "21.8", "21.9", "21.10",
     "21.11", "21.12", "21.19", "21.20", "22.2", "22.5", "22.6",
     "CON36-C", "DCL16-C", "DCL31-C", "DCL37-C", "DCL38-C", "DCL40-C", "DCL41-C", "ENV30-C", "ENV33-C", "ENV34-C", "ERR33-C", "ERR34-C",
-    "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "INT36-C",
-    "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C", "STR31-C", "STR38-C",
+    "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "EXP44-C", "EXP45-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "INT36-C",
+    "MEM30-C", "MEM34-C", "MSC17-C", "MSC24-C", "MSC30-C", "MSC37-C", "PRE06-C", "PRE11-C", "PRE31-C", "PRE32-C", "STR31-C", "STR38-C",
   ]
   ## Checked for a slice, still not decided for the rest of the guideline.
-  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.7", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "14.4", "16.7", "17.4", "17.7", "18.2", "18.4", "18.5", "18.6", "18.8", "20.8", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "INT36-C", "MEM30-C", "MEM34-C", "PRE31-C", "STR31-C", "STR38-C"]
+  partialIds* = ["2.1", "2.2", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "5.8", "5.9", "6.1", "6.2", "7.2", "7.4", "8.1", "8.3", "8.6", "8.7", "8.12", "9.1", "9.2", "9.4", "9.5", "11.1", "11.3", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9", "12.2", "12.5", "13.1", "13.2", "13.5", "14.1", "14.3", "14.4", "16.7", "17.4", "17.7", "18.2", "18.4", "18.5", "18.6", "18.8", "20.8", "21.19", "21.20", "22.2", "22.5", "22.6", "DCL31-C", "DCL38-C", "DCL40-C", "ENV30-C", "ERR33-C", "ENV34-C", "EXP30-C", "EXP33-C", "EXP34-C", "EXP37-C", "EXP44-C", "EXP45-C", "FIO30-C", "FIO34-C", "FIO46-C", "FLP30-C", "INT33-C", "INT34-C", "INT36-C", "MEM30-C", "MEM34-C", "PRE31-C", "PRE32-C", "STR31-C", "STR38-C"]
   keywordList = [
     "auto", "break", "case", "char", "const", "continue", "default", "do",
     "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",
