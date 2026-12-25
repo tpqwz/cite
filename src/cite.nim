@@ -8546,16 +8546,16 @@ int x;
 /* lead comment */
 #ifndef GUARD_H
 #define GUARD_H
-int x;
+char x;
 #ifndef INNER
 #define INNER
-int y;
+char y;
 #endif
 #endif
 """
   let onceHdr = """
 #pragma once
-int kept;
+char kept;
 """
   const expect = [
     ("2.1", 13), ("2.2", 2), ("2.4", 4), ("2.6", 1), ("2.7", 7), ("3.1", 2), ("3.2", 1), ("4.1", 5), ("4.2", 1), ("4.10", 2), ("5.1", 2), ("5.2", 45), ("5.3", 51), ("5.4", 2), ("5.5", 13), ("5.6", 22), ("5.7", 2), ("5.8", 34), ("5.9", 30), ("6.1", 2), ("6.2", 1),
@@ -8576,6 +8576,9 @@ int kept;
     ("MSC17-C", 2), ("MSC24-C", 4),
     ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("PRE32-C", 1), ("STR31-C", 1), ("STR38-C", 2),
     ("ARR30-C", 2), ("ARR32-C", 2), ("ARR36-C", 3), ("ARR37-C", 39), ("ARR38-C", 2), ("ARR39-C", 2), ("CON30-C", 1), ("CON31-C", 1), ("CON33-C", 9), ("CON34-C", 1), ("CON35-C", 2), ("CON37-C", 4), ("CON39-C", 1), ("CON40-C", 1), ("CON41-C", 1), ("DCL30-C", 80), ("DCL36-C", 3), ("ENV31-C", 1), ("ENV32-C", 1), ("ERR30-C", 1), ("ERR32-C", 1), ("EXP32-C", 37), ("EXP36-C", 2), ("EXP39-C", 1), ("EXP40-C", 2), ("EXP42-C", 2), ("EXP43-C", 2), ("EXP46-C", 17), ("EXP47-C", 2), ("FIO37-C", 1), ("FIO38-C", 2), ("FIO39-C", 1), ("FIO41-C", 1), ("FIO42-C", 2), ("FIO44-C", 1), ("FIO45-C", 1), ("FIO47-C", 2), ("FLP32-C", 3), ("FLP34-C", 3), ("FLP36-C", 2), ("FLP37-C", 1), ("INT30-C", 2), ("INT31-C", 5), ("INT32-C", 2), ("MEM31-C", 2), ("MEM33-C", 4), ("MEM35-C", 1), ("MEM36-C", 1), ("MSC32-C", 2), ("MSC38-C", 4), ("MSC39-C", 1), ("MSC40-C", 2), ("PRE30-C", 1), ("SIG30-C", 1), ("SIG31-C", 1), ("SIG34-C", 1), ("SIG35-C", 1), ("STR30-C", 3), ("STR32-C", 1), ("STR34-C", 1), ("STR37-C", 2), ("EXP35-C", 3), ("FIO40-C", 2), ("MSC33-C", 2),
+    ("1.4", 4), ("2.3", 31), ("2.5", 1), ("8.8", 2), ("9.3", 1), ("12.1", 109), ("13.3", 5),
+    ("14.2", 7), ("16.1", 3), ("17.3", 2), ("20.6", 1), ("20.9", 2), ("21.2", 3),
+    ("Dir 4.3", 1), ("Dir 4.4", 1), ("Dir 4.5", 29), ("Dir 4.6", 960), ("Dir 4.9", 3),
   ]
   let ran = check("sample.c", src)
   if "INT33-C" notin nearMiss or nearMiss["INT33-C"] == 0 or
@@ -8587,6 +8590,11 @@ int kept;
   for item in recursive(ran.funcs):
     tally.inc(item.rule)
   for item in unusedTags(ran.tags):
+    tally.inc(item.rule)
+  let sampleNames = fileNames("sample.c", src)
+  for item in unusedTypedefs(ran.typedefs, sampleNames.words):
+    tally.inc(item.rule)
+  for item in unusedMacros(sampleNames.macros, sampleNames.words):
     tally.inc(item.rule)
   for item in dupDefs(ran.funcs):
     tally.inc(item.rule)
@@ -9003,6 +9011,165 @@ void fio40(FILE *f) {
     tally.inc(item.rule)
   for item in check("late.h", lateHdr).findings:
     tally.inc(item.rule)
+
+  const misraIds = ["1.4", "2.3", "2.5", "8.8", "9.3", "12.1", "13.3", "14.2", "16.1", "17.3", "20.6", "20.9", "21.2", "Dir 4.3", "Dir 4.4", "Dir 4.5", "Dir 4.6", "Dir 4.9"]
+  const misraSrc = """
+#include <stdnoreturn.h>
+#define __STDC_WANT_LIB_EXT1__ 1
+
+_Noreturn void stop_fn(void);
+
+void annex_fn(char *d, char *s) {
+  memcpy_s(d, 4, s, 4);
+}
+
+int ordinary14;
+
+typedef int UnusedTd;
+typedef int UsedTd;
+UsedTd used_value;
+
+#define UNUSED_MAC 1
+#define USED_MAC 2
+int mac_use = USED_MAC;
+
+static int kept88;
+int kept88;
+static int only_static;
+int ordinary88;
+
+int part93[3] = {1, 2};
+int full93[2] = {1, 2};
+int zero93[3] = {0};
+char word93[4] = "ab";
+
+int prec_bad(int a, int b, int c) { return a + b * c; }
+int prec_ok(int a, int b, int c) { return a + (b * c); }
+
+void incmix(int i) {
+  int u = 0;
+  u = i++;
+  i++;
+  (void)u;
+}
+
+void forshape(int n) {
+  int i;
+  int j;
+  for (i = 0, j = 0; i < n; i++) {
+  }
+  for (i = 0; i < n; i++) {
+  }
+  for (i = 0; j < n; i++) {
+  }
+  for (i = 0; i < n; i++, j++) {
+  }
+  for (i = 0; i < n; i++) {
+    i++;
+  }
+}
+
+void sw_bad(int x) {
+  switch (x)
+  default:
+    break;
+}
+
+void sw_code(int x) {
+  switch (x) {
+    x = 1;
+  case 1:
+    break;
+  default:
+    break;
+  }
+}
+
+void sw_ok(int x) {
+  switch (x) {
+  case 1:
+    break;
+  default:
+    break;
+  }
+}
+
+#define GONE 1
+#undef GONE
+#if GONE
+#endif
+#define STAY209 1
+#if STAY209
+#endif
+
+int _Hidden;
+int __hidden2;
+int plain21;
+
+void asm_only(void) {
+  asm("nop");
+}
+
+void asm_and_c(void) {
+  int n;
+  n = 1;
+  asm("nop");
+  n = n + 1;
+}
+
+/* gone = 1; */
+/* just a note */
+
+int look45;
+int Look45;
+int other45;
+
+int basic46;
+char plain46;
+typedef int Td46;
+Td46 uses_td;
+
+#define ADD49(a, b) ((a) + (b))
+int use49(int a, int b) { return ADD49(a, b); }
+#define STMT49(a) \
+  do {            \
+    (a)++;        \
+  } while (0)
+void use_stmt(int a) { STMT49(a); }
+"""
+  const misra206 = """
+#define MAC20(a) (a)
+void m20(int x) {
+  MAC20(
+#include "x.h"
+      x);
+  MAC20(x);
+}
+"""
+  const misra173 = """
+int caller173(void) { return later_fn(); }
+int later_fn(void) { return 1; }
+int declared173(void);
+int caller_ok(void) { return declared173(); }
+int declared173(void) { return 0; }
+"""
+  const misra173b = """
+int missing_header(void) { return puts("x"); }
+"""
+  for one in [("misra.c", misraSrc), ("misra206.c", misra206), ("misra173.c", misra173), ("misra173b.c", misra173b)]:
+    let path = one[0]
+    let text = one[1]
+    let got = check(path, text)
+    for item in got.findings:
+      if item.rule in misraIds:
+        tally.inc(item.rule)
+    let named = fileNames(path, text)
+    for item in unusedTypedefs(got.typedefs, named.words):
+      if item.rule in misraIds:
+        tally.inc(item.rule)
+    for item in unusedMacros(named.macros, named.words):
+      if item.rule in misraIds:
+        tally.inc(item.rule)
   for quiet in [("guard.h", guardHdr), ("once.h", onceHdr)]:
     let clean = check(quiet[0], quiet[1])
     if clean.findings.len != 0 or recursive(clean.funcs).len != 0 or
@@ -9372,6 +9539,14 @@ proc main() =
               echo "diff ", path, ": ", row
   findings.add(recursive(funcs))
   findings.add(unusedTags(tags))
+  var words: seq[NameUse] = @[]
+  var macros: seq[MacroDef] = @[]
+  for path, src in sources:
+    let named = fileNames(path, src)
+    words.add(named.words)
+    macros.add(named.macros)
+  findings.add(unusedTypedefs(typedefs, words))
+  findings.add(unusedMacros(macros, words))
   findings.add(dupDefs(funcs))
   findings.add(samePrefix(funcs))
   findings.add(dupTypedefs(typedefs))

@@ -3526,6 +3526,9 @@ proc citeMacroDirective(findings: var seq[Finding], path: string, tokens: seq[To
           if tokens[k].kind == tkPp:
             findings.add(path, tokens[i].line, "PRE32-C",
               "preprocessor directive inside a macro call", true)
+            if tokens[i].text in macros:
+              findings.add(path, tokens[i].line, "20.6",
+                "preprocessor directive inside a macro argument", true)
             break
     inc i
 
@@ -14636,6 +14639,12 @@ proc citeEnvWrite(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
 proc identUses(path: string, tokens: seq[Tok]): seq[NameUse]
 
 include certrows
+include misrarows
+
+proc fileNames*(path, src: string): tuple[words: seq[NameUse], macros: seq[MacroDef]] =
+  ## Ordinary names and macro definitions of one file, for 2.3 and 2.5.
+  let tokens = lex(src)
+  (nameWords(path, tokens), macroDefs(path, tokens))
 
 proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBody], tags: seq[TagRef], typedefs: seq[TypedefRef], objs: seq[ExtObj], uses: seq[NameUse], ignored: seq[IgnoredCall]] =
   resetNear()
@@ -14703,6 +14712,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeIncludes(findings, path, tokens)
   citeMacroSemi(findings, path, tokens)
   citeCert(findings, path, tokens)
+  citeMisra(findings, path, src, tokens)
   var sawCode = false
   for tok in tokens:
     if tok.kind == tkPp:
