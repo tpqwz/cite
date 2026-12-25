@@ -3418,7 +3418,36 @@ proc citeLogical(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
 proc citeSizeof(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
   ## 13.6, and CERT EXP44-C on the same operand. The operand in parentheses.
   ## An unparenthesized operand is not seen. EXP44-C also covers `_Alignof`
-  ## and `alignof`. A `_Generic` controlling expression is not seen.
+  ## and `alignof`. A `_Generic` controlling expression is not seen. A call
+  ## counts only when this file declares that function at file scope, since a
+  ## macro such as `ElfW(Sym)` may name a type.
+  var fns = initHashSet[string]()
+  var macros = initHashSet[string]()
+  var depth = 0
+  for j, tok in tokens:
+    if tok.kind == tkPp:
+      let mac = macroParams(tok.text)
+      if mac.name.len > 0:
+        macros.incl mac.name
+    elif tok.text == "{":
+      inc depth
+    elif tok.text == "}":
+      dec depth
+    elif depth == 0 and tok.kind == tkIdent and not isKeyword(tok.text) and
+        j > 0 and j + 1 < tokens.len and tokens[j + 1].text == "(" and
+        (tokens[j - 1].text == "*" or (tokens[j - 1].kind == tkIdent and
+          tokens[j - 1].text notin ["return", "sizeof", "case"])):
+      let close = matchDelim(tokens, j + 1, "(", ")")
+      if close > 0 and close + 1 < tokens.len and tokens[close + 1].text in [";", "{", ","]:
+        fns.incl tok.text
+  proc effect(lo, hi: int): bool =
+    if argSideEffect(tokens, lo, hi, false):
+      return true
+    for m in lo ..< hi:
+      if tokens[m].kind == tkIdent and tokens[m].text in fns and
+          tokens[m].text notin macros and m + 1 < hi and tokens[m + 1].text == "(" and
+          not (m > 0 and tokens[m - 1].text in [".", ">"]):
+        return true
   var i = 0
   while i < tokens.len:
     let word = tokens[i].text
@@ -3426,7 +3455,7 @@ proc citeSizeof(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
       let nxt = sig(tokens, i + 1, tokens.len)
       if nxt < tokens.len and tokens[nxt].text == "(":
         let close = matchDelim(tokens, nxt, "(", ")")
-        if close > nxt and argSideEffect(tokens, nxt + 1, close, true):
+        if close > nxt and effect(nxt + 1, close):
           if word == "sizeof":
             findings.add(path, tokens[i].line, "13.6", "sizeof operand has a side effect", true)
           findings.add(path, tokens[i].line, "EXP44-C", "operand is never evaluated but has a side effect", true)
@@ -3449,7 +3478,17 @@ proc citeSelectionAssign(findings: var seq[Finding], path: string, tokens: seq[T
             inc lo
             dec hi
           var depth = 0
-          var k = lo
+          var comma = false
+          for k in lo ..< hi:
+            let text = tokens[k].text
+            if text in ["(", "[", "{"]:
+              inc depth
+            elif text in [")", "]", "}"]:
+              dec depth
+            elif depth == 0 and text == ",":
+              comma = true
+          depth = 0
+          var k = if comma: hi else: lo
           while k < hi:
             let text = tokens[k].text
             if tokens[k].kind != tkPp:
@@ -3457,7 +3496,7 @@ proc citeSelectionAssign(findings: var seq[Finding], path: string, tokens: seq[T
                 inc depth
               elif text in [")", "]", "}"]:
                 dec depth
-              elif depth == 0 and (text == "?" or text == ","):
+              elif depth == 0 and text == "?":
                 break
               elif depth == 0 and assignEq(tokens, k) >= 0:
                 findings.add(path, tokens[i].line, "EXP45-C",
@@ -14596,6 +14635,8 @@ proc citeEnvWrite(findings: var seq[Finding], path: string, tokens: seq[Tok]) =
 
 proc identUses(path: string, tokens: seq[Tok]): seq[NameUse]
 
+include certrows
+
 proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBody], tags: seq[TagRef], typedefs: seq[TypedefRef], objs: seq[ExtObj], uses: seq[NameUse], ignored: seq[IgnoredCall]] =
   resetNear()
   let tokens = lex(src)
@@ -14661,6 +14702,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
   citeEnvWrite(findings, path, tokens)
   citeIncludes(findings, path, tokens)
   citeMacroSemi(findings, path, tokens)
+  citeCert(findings, path, tokens)
   var sawCode = false
   for tok in tokens:
     if tok.kind == tkPp:
@@ -14868,6 +14910,7 @@ proc check*(path, src: string): tuple[findings: seq[Finding], funcs: seq[FuncBod
         i = finish + 1
         continue
     inc i
+  mirrorCert(findings)
   (findings, funcs, tagRefs(path, tokens), typedefRefs(path, tokens), extObjs(path, tokens), identUses(path, tokens), ignored)
 
 proc samePrefix*(funcs: seq[FuncBody]): seq[Finding] =

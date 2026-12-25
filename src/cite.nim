@@ -8575,6 +8575,7 @@ int kept;
     ("MEM30-C", 3), ("MEM34-C", 1),
     ("MSC17-C", 2), ("MSC24-C", 4),
     ("MSC30-C", 1), ("MSC37-C", 1), ("PRE06-C", 2), ("PRE11-C", 1), ("PRE31-C", 1), ("PRE32-C", 1), ("STR31-C", 1), ("STR38-C", 2),
+    ("ARR30-C", 2), ("ARR32-C", 2), ("ARR36-C", 3), ("ARR37-C", 39), ("ARR38-C", 2), ("ARR39-C", 2), ("CON30-C", 1), ("CON31-C", 1), ("CON33-C", 9), ("CON34-C", 1), ("CON35-C", 2), ("CON37-C", 4), ("CON39-C", 1), ("CON40-C", 1), ("CON41-C", 1), ("DCL30-C", 80), ("DCL36-C", 3), ("ENV31-C", 1), ("ENV32-C", 1), ("ERR30-C", 1), ("ERR32-C", 1), ("EXP32-C", 37), ("EXP36-C", 2), ("EXP39-C", 1), ("EXP40-C", 2), ("EXP42-C", 2), ("EXP43-C", 2), ("EXP46-C", 17), ("EXP47-C", 2), ("FIO37-C", 1), ("FIO38-C", 2), ("FIO39-C", 1), ("FIO41-C", 1), ("FIO42-C", 2), ("FIO44-C", 1), ("FIO45-C", 1), ("FIO47-C", 2), ("FLP32-C", 3), ("FLP34-C", 3), ("FLP36-C", 2), ("FLP37-C", 1), ("INT30-C", 2), ("INT31-C", 5), ("INT32-C", 2), ("MEM31-C", 2), ("MEM33-C", 4), ("MEM35-C", 1), ("MEM36-C", 1), ("MSC32-C", 2), ("MSC38-C", 4), ("MSC39-C", 1), ("MSC40-C", 2), ("PRE30-C", 1), ("SIG30-C", 1), ("SIG31-C", 1), ("SIG34-C", 1), ("SIG35-C", 1), ("STR30-C", 3), ("STR32-C", 1), ("STR34-C", 1), ("STR37-C", 2), ("EXP35-C", 3), ("FIO40-C", 2), ("MSC33-C", 2),
   ]
   let ran = check("sample.c", src)
   if "INT33-C" notin nearMiss or nearMiss["INT33-C"] == 0 or
@@ -8619,17 +8620,22 @@ int exp45(int a, int b) {
     if ((a = b)) return 2;
     if ((a = b) != 0) return 3;
     if (a == b) return 4;
+    if (a = b, a != 0) return 5;
     switch (a += 1) {
     default:
         break;
     }
     return 0;
 }
+#define QUIET_TY(x) int
+int f(int);
 unsigned exp44(int a) {
     unsigned n = sizeof(a++);
     n += sizeof(f(a));
     n += sizeof(a);
     n += _Alignof(int);
+    n += sizeof(QUIET_TY(a));
+    n += sizeof(undeclaredCall(a));
     return n;
 }
 int pre32(int a) {
@@ -8645,6 +8651,353 @@ int pre32(int a) {
 """
   for item in check("certtwo.c", certTwo).findings:
     if item.rule in ["EXP44-C", "EXP45-C", "PRE32-C"]:
+      tally.inc(item.rule)
+  ## The CERT rows that read a declaration, a call, or one function body.
+  const certThree = """
+#include <stdarg.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <threads.h>
+#include <ctype.h>
+#include <math.h>
+#include <errno.h>
+struct Flex { int n; int data[]; };
+struct Pad { char c; int n; };
+int shared_count;
+volatile sig_atomic_t flag;
+static int hidden_state;
+int linked;
+static int linked;
+static int objLink;
+int objLink;
+extern int errno;
+int lit32 = 2147483647 + 1;
+int lit32ok = 2147483646 + 1;
+int lit32mul = 65536 * 65536;
+unsigned lit30 = 4294967295u + 1u;
+unsigned lit30sub = 1u - 2u;
+unsigned lit30ok = 3u - 2u;
+unsigned char narrow = 300;
+signed char narrowS = 200;
+unsigned char narrowOk = 255;
+short narrowShort = 70000;
+int fromFloat = 3e10;
+unsigned fromNeg = -1.5;
+int fromFloatOk = 3.5;
+float bigFloat = 1e39;
+float inexact = 16777217;
+float exactF = 16777216;
+double inexactD = 9007199254740993;
+#define UCN(h) \u ## h
+#define PASTE(a, b) a ## b
+void onSig(int sig) {
+    printf("got %d\n", sig);
+    shared_count++;
+    flag = 1;
+    if (signal(sig, onSig) == SIG_ERR) {
+        if (errno) _Exit(1);
+    }
+}
+void onFpe(int sig) {
+    flag = sig;
+}
+void onSegv(int sig) {
+    flag = sig;
+    abort();
+}
+void atEnd(void) {
+    exit(1);
+}
+void atEndOk(void) {
+    flag = 0;
+}
+static inline int peek(void) { return 1; }
+inline int bump(void) {
+    static int count;
+    return count + hidden_state;
+}
+int worker(void *arg) { return 0; }
+void setup(void) {
+    signal(SIGINT, onSig);
+    signal(SIGFPE, onFpe);
+    signal(SIGSEGV, onSegv);
+    atexit(atEnd);
+    atexit(atEndOk);
+}
+int variadic(int n, ...) {
+    va_list ap;
+    va_start(ap, n);
+    char c = va_arg(ap, char);
+    float f = va_arg(ap, float);
+    int i = va_arg(ap, int);
+    double d = va_arg(ap, double);
+    vprintf("%d", ap);
+    int again = va_arg(ap, int);
+    va_end(ap);
+    return c + i + again + (int)f + (int)d;
+}
+int threads(void) {
+    thrd_t t;
+    int local = 0;
+    thrd_create(&t, worker, &local);
+    thrd_join(t, NULL);
+    thrd_join(t, NULL);
+    thrd_t u;
+    int other = 0;
+    thrd_create(&u, worker, &other);
+    _Atomic int hits = 0;
+    hits = hits + 1;
+    hits += 1;
+    atomic_compare_exchange_weak(&hits, &local, 2);
+    while (local) {
+        atomic_compare_exchange_weak(&hits, &local, 2);
+    }
+    char *tok = strtok(NULL, " ");
+    return tok != 0;
+}
+mtx_t ma, mb;
+void lockAB(void) {
+    mtx_lock(&ma);
+    mtx_lock(&mb);
+    mtx_unlock(&mb);
+    mtx_unlock(&ma);
+    mtx_destroy(&ma);
+}
+void lockBA(void) {
+    mtx_lock(&mb);
+    mtx_lock(&ma);
+    mtx_destroy(&ma);
+}
+void strings(char *in) {
+    char *p = "literal";
+    p[0] = 'x';
+    *p = 'y';
+    strcpy(p, "z");
+    char *q = "x";
+    q = in;
+    q[0] = 'x';
+    const char *r = "fine";
+    char buf[4] = "abcd";
+    char ok[5] = "abcd";
+    size_t n = strlen(buf) + strlen(ok);
+    char c = in[0];
+    unsigned char uc = 1;
+    if (isdigit(c)) n++;
+    if (isdigit((unsigned char)c)) n++;
+    if (isdigit(uc)) n++;
+    if (isspace(*in)) n++;
+    int wide = c;
+    int wideOk = (unsigned char)c;
+    char small[8];
+    memset(small, 0, 9);
+    memset(small, 0, 8);
+    fgets(small, 16, stdin);
+    small[8] = 0;
+    small[7] = 0;
+    char *end = &small[8];
+    small[-1] = 0;
+    (void)r; (void)wide; (void)wideOk; (void)end; (void)n;
+}
+void streams(FILE *fp, FILE *fq, const char *path) {
+    char line[64];
+    fgets(line, sizeof line, fp);
+    line[strlen(line) - 1] = 0;
+    fputs("x", fp);
+    fgets(line, sizeof line, fq);
+    fseek(fq, 0, SEEK_SET);
+    fputs("x", fq);
+    fputs("x", fp);
+    fflush(fp);
+    fgets(line, sizeof line, fp);
+    FILE copy = *fp;
+    *fp = *fq;
+    fpos_t pos;
+    memset(&pos, 0, sizeof pos);
+    fsetpos(fp, &pos);
+    fpos_t good;
+    fgetpos(fp, &good);
+    fsetpos(fp, &good);
+    if (access(path, 0) == 0) {
+        FILE *f = fopen(path, "r");
+        fclose(f);
+    }
+    getc(fp = fq);
+    putc('a', fq);
+    (void)copy;
+}
+void numbers(char *s, int a, int b) {
+    errno = 0;
+    long v = strtol(s, NULL, 10);
+    if (errno) return;
+    long w = strtol(s, NULL, 10);
+    if (errno == ERANGE) return;
+    srand(42);
+    srand((unsigned)7);
+    srand(a);
+    double x = sqrt(-1.0) + log(0) + acos(2.0) + sqrt(4.0) + log(1.0);
+    if (a == 1 & b == 2) v++;
+    if ((a < b) | (b > 3)) v++;
+    if (a & b) v++;
+    if (!a | b) v++;
+    char cbuf[16];
+    memcpy(cbuf, cbuf + 1, 4);
+    sprintf(cbuf, "%s", cbuf);
+    memmove(cbuf, cbuf + 1, 4);
+    printf("%d %d\n", a);
+    printf("%d %y\n", a, b);
+    printf("%d %s\n", a, s);
+    printf("%*d\n", a, b);
+    printf("%%d\n");
+    scanf("%d %*d", &a);
+    (void)v; (void)w; (void)x;
+}
+void arrays(void) {
+    int arr[4];
+    int brr[4];
+    int x = 0;
+    int *ip = arr;
+    int *p = &x + 1;
+    int *pq = &arr[0] + 1;
+    long gap = arr - brr;
+    long gap2 = &arr[1] - &brr[0];
+    int less = arr < brr;
+    ip = ip + 2 * sizeof(int);
+    ip += sizeof(*ip);
+    ip = ip + 2;
+    char *cp = (char *)ip + sizeof(int);
+    char cb[8];
+    int *bad = (int *)cb;
+    int *bad2 = (int *)&cb[0];
+    char single;
+    long *badl = (long *)&single;
+    float fl = 1.0f;
+    int pun = *(int *)&fl;
+    const int frozen = 1;
+    *(int *)&frozen = 2;
+    struct Pad pa, pb;
+    struct Pad *pp = &pa;
+    int same = memcmp(&pa, &pb, sizeof pa) + memcmp(pp, &pb, sizeof pa);
+    double da = 1, db = 2;
+    same += memcmp(&da, &db, sizeof da);
+    same += memcmp(arr, brr, sizeof arr);
+    struct Flex fo;
+    struct Flex *fp2 = 0;
+    (void)p; (void)pq; (void)gap; (void)gap2; (void)less; (void)cp; (void)bad; (void)bad2;
+    (void)badl; (void)pun; (void)same; (void)fo; (void)fp2;
+}
+void allocs(void) {
+    int *p = malloc(sizeof(p));
+    int *q = malloc(sizeof(*q));
+    char *leak = malloc(10);
+    leak[0] = 1;
+    char *kept = malloc(10);
+    free(kept);
+    char *gone = malloc(10);
+    gone = malloc(20);
+    free(gone);
+    void *al = aligned_alloc(16, 32);
+    al = realloc(al, 64);
+    char *out = malloc(4);
+    use(out);
+    FILE *f = fopen("a", "r");
+    fgetc(f);
+    FILE *g = fopen("b", "r");
+    fclose(g);
+    free(al);
+    free(q);
+    free(p);
+}
+char *giveBack(void) {
+    char *r = malloc(4);
+    return r;
+}
+int main(int argc, char *argv[], char *envp[]) {
+    setenv("A", "1", 1);
+    return envp[0] != 0 && argc && argv;
+}
+void flexArg(struct Flex value);
+struct Flex flexBack(void);
+typedef struct Flex FlexT;
+int (assert)(int);
+int callAssert(void) { return (assert)(1); }
+#undef setjmp
+void tss(void) { tss_t key; tss_create(&key, NULL); }
+void vla(int m) {
+    int n = 0;
+    int bad[n];
+    int k = -2;
+    int bad2[k];
+    n = 4;
+    int fine[n];
+    if (m) { n = 0; }
+    int fine2[n];
+    int fine3[m];
+    (void)bad; (void)bad2; (void)fine; (void)fine2; (void)fine3;
+}
+typedef unsigned char QuietU8;
+int quietReal(int a, int b, int *ip, QuietU8 *up) {
+    int v = (a == b ? 1 : 2) | 4;
+    int ibuf[4];
+    char qbuf[8];
+    v |= a | !!b << 2;
+    v |= *(unsigned char *)&a == 1;
+    memcpy(&ibuf[2], &ibuf[1], sizeof(ibuf[1]));
+    memcpy(qbuf, qbuf + 4, 4);
+    strcpy(qbuf, qbuf + 1);
+    up += sizeof(int);
+    ip += (a + sizeof(int)) / sizeof(int);
+    return v + ibuf[0] + qbuf[0] + *up + *ip;
+}
+struct TmpBox { int a[4]; int n; };
+struct TmpBox tmpMake(void);
+int *tmpPtr(void);
+void exp35(void) {
+    tmpMake().a[0] = 1;
+    ++(tmpMake().a[1]);
+    tmpMake().a[2]++;
+    int v = tmpMake().a[0];
+    tmpMake().n;
+    (void)v;
+}
+void msc33(void) {
+    struct tm bad = { .tm_year = 9000 };
+    asctime(&bad);
+    struct tm hour = { .tm_hour = 3 };
+    hour.tm_hour = 25;
+    asctime(&hour);
+    struct tm fine = { .tm_year = 120 };
+    asctime(&fine);
+    struct tm fixed = { .tm_mon = 12 };
+    fixed.tm_mon = 11;
+    asctime(&fixed);
+    struct tm passed = { .tm_year = 9000 };
+    mktime(&passed);
+    asctime(&passed);
+}
+void fio40(FILE *f) {
+    char buf[16];
+    if (!fgets(buf, sizeof buf, f)) {
+        puts(buf);
+    }
+    if (fgets(buf, sizeof buf, f) == NULL)
+        printf("%s", buf);
+    if (NULL == fgets(buf, sizeof buf, f)) {
+        buf[0] = '\0';
+        puts(buf);
+    }
+    if (!fgets(buf, sizeof buf, f)) {
+        strcpy(buf, "");
+    }
+    if (fgets(buf, sizeof buf, f) != NULL) {
+        puts(buf);
+    }
+}
+"""
+  const certThreeIds = ["EXP35-C", "FIO40-C", "MSC33-C", "ARR30-C", "ARR32-C", "ARR36-C", "ARR37-C", "ARR38-C", "ARR39-C", "CON30-C", "CON31-C", "CON33-C", "CON34-C", "CON35-C", "CON37-C", "CON39-C", "CON40-C", "CON41-C", "DCL30-C", "DCL36-C", "ENV31-C", "ENV32-C", "ERR30-C", "ERR32-C", "EXP32-C", "EXP36-C", "EXP39-C", "EXP40-C", "EXP42-C", "EXP43-C", "EXP46-C", "EXP47-C", "FIO37-C", "FIO38-C", "FIO39-C", "FIO41-C", "FIO42-C", "FIO44-C", "FIO45-C", "FIO47-C", "FLP32-C", "FLP34-C", "FLP36-C", "FLP37-C", "INT30-C", "INT31-C", "INT32-C", "MEM31-C", "MEM33-C", "MEM35-C", "MEM36-C", "MSC32-C", "MSC38-C", "MSC39-C", "MSC40-C", "PRE30-C", "SIG30-C", "SIG31-C", "SIG34-C", "SIG35-C", "STR30-C", "STR32-C", "STR34-C", "STR37-C"]
+  for item in check("certthree.c", certThree).findings:
+    if item.rule in certThreeIds:
       tally.inc(item.rule)
   for item in check("open.h", openHdr).findings:
     tally.inc(item.rule)
