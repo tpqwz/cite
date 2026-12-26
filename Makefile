@@ -1,7 +1,7 @@
 # Standalone checker. Other projects run the binary on their own C tree.
 NIM ?= nim
 OUT := build/cite
-SRCS := src/cite.nim src/lex.nim src/rules.nim src/check.nim src/flow.nim src/certrows.nim
+SRCS := src/cite.nim src/lex.nim src/rules.nim src/check.nim src/flow.nim src/certrows.nim src/misrarows.nim
 
 .PHONY: all clean test
 all: $(OUT)
